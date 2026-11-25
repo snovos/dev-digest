@@ -115,8 +115,7 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
 
     // Latest-review SCORE per PR for the list's score ring. Computed on read
     // from reviews (no FK denorm); the list is small, so one IN-query + JS
-    // grouping is cheap. (The per-severity FINDINGS breakdown is intentionally
-    // not surfaced on the list — findings live on the PR detail page.)
+    // grouping is cheap.
     const prIds = rows.map((r) => r.id);
     const latestReviewByPr = new Map<string, { id: string; score: number | null }>();
     if (prIds.length > 0) {
@@ -131,27 +130,17 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
-    // Per-PR FINDINGS by severity, counted over each PR's latest review only
-    // (findings-counts.ts). One join query; a PR without a review gets null.
-    const latestReviewIdByPr = new Map<string, string>();
-    for (const [prId, rv] of latestReviewByPr) latestReviewIdByPr.set(prId, rv.id);
+    // Per-PR FINDINGS by severity, ACCUMULATED over every review of the PR (all
+    // runs, all agents) — findings-counts.ts. A PR with no review gets null.
+    const reviewedPrIds = [...latestReviewByPr.keys()];
     let findingsByPr = new Map<string, { critical: number; warning: number; suggestion: number }>();
-    if (latestReviewIdByPr.size > 0) {
+    if (reviewedPrIds.length > 0) {
       const findingRows = await container.db
-        .select({
-          prId: t.reviews.prId,
-          reviewId: t.findings.reviewId,
-          severity: t.findings.severity,
-        })
+        .select({ prId: t.reviews.prId, severity: t.findings.severity })
         .from(t.findings)
         .innerJoin(t.reviews, eq(t.reviews.id, t.findings.reviewId))
-        .where(
-          and(
-            inArray(t.reviews.prId, [...latestReviewIdByPr.keys()]),
-            eq(t.reviews.kind, 'review'),
-          ),
-        );
-      findingsByPr = countFindingsByPr(findingRows, latestReviewIdByPr);
+        .where(and(inArray(t.reviews.prId, reviewedPrIds), eq(t.reviews.kind, 'review')));
+      findingsByPr = countFindingsByPr(findingRows);
     }
 
     // Per-PR COST = sum of derived cost over every priced agent run of the PR
