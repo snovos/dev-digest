@@ -61,7 +61,7 @@ export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
         </Badge>
       </div>
       <div>
-        <FindingsHoverPopover prId={pr.id} counts={pr.findings} emptyLabel={t("findings.noFindings")} />
+        <FindingsHoverPopover prId={pr.id} counts={pr.findings} emptyLabel="-" />
       </div>
       <div style={s.costCell}>{formatCost(pr.cost_usd)}</div>
       <div style={s.updatedCell}>{relativeTime(pr.updated_at)}</div>

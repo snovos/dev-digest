@@ -22,6 +22,7 @@ and the route map, see [`../README.md`](../README.md).
 
 ## Index
 
-_Empty for now. Add a line per document as it is written, for example:_
+- `react-front-practices.md` — where components, constants, helpers, business logic and state belong; Next.js App Router boundaries; sources
+_Add a line per document as it is written, for example:_
 - `architecture.md` — page → hook → API data flow
 - `adding-a-feature.md` — step-by-step for a new `_components/<Name>/` feature

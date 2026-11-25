@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReviewRecord } from "@devdigest/shared";
 import messages from "../../../messages/en/prReview.json";
@@ -56,13 +56,24 @@ describe("FindingsHoverPopover", () => {
     expect(screen.getByText("users.ts:46-52")).toBeInTheDocument();
   });
 
-  it("hides the popover again on mouse leave", () => {
+  it("hides the popover again on mouse leave", async () => {
     usePrReviewsMock.mockReturnValue({ data: REVIEWS, isLoading: false });
     renderPopover();
     const group = screen.getByRole("group");
     fireEvent.mouseEnter(group);
     fireEvent.mouseLeave(group);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("stays open when the pointer moves from the counter into the popover", async () => {
+    usePrReviewsMock.mockReturnValue({ data: REVIEWS, isLoading: false });
+    renderPopover();
+    const group = screen.getByRole("group");
+    fireEvent.mouseEnter(group);
+    fireEvent.mouseLeave(group);
+    fireEvent.mouseEnter(screen.getByRole("dialog"));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("clicks inside the popover do not reach the row", () => {
@@ -72,5 +83,18 @@ describe("FindingsHoverPopover", () => {
     fireEvent.mouseEnter(screen.getByRole("group"));
     fireEvent.click(screen.getByRole("dialog"));
     expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  it("shows the empty label and does not open when there are no findings", () => {
+    usePrReviewsMock.mockReturnValue({ data: [], isLoading: false });
+    render(
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        <FindingsHoverPopover prId="pr-1" counts={{ critical: 0, warning: 0, suggestion: 0 }} emptyLabel="-" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("-")).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByText("-"));
+    expect(usePrReviewsMock).toHaveBeenLastCalledWith(null);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
