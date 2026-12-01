@@ -248,15 +248,76 @@ export const CommunitySkill = z.object({
 export type CommunitySkill = z.infer<typeof CommunitySkill>;
 
 // ---- Conventions ----
+export const ConventionStatus = z.enum(['pending', 'accepted', 'rejected']);
+export type ConventionStatus = z.infer<typeof ConventionStatus>;
+
+/** A saved convention: its snippet and lines were verified against a sampled file. */
 export const ConventionCandidate = z.object({
   id: z.string(),
+  name: z.string(),
   rule: z.string(),
   evidence_path: z.string(),
   evidence_snippet: z.string(),
-  confidence: z.number().min(0).max(1),
-  accepted: z.boolean(),
+  evidence_start_line: z.number().int(),
+  evidence_end_line: z.number().int(),
+  commit_sha: z.string(),
+  confidence: z.number().min(0).max(1).nullable(),
+  status: ConventionStatus,
+  created_at: z.string(),
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+export const ConventionList = z.object({
+  conventions: z.array(ConventionCandidate),
+  /** Files sampled in the last scan; null before the first scan. */
+  sampled_files: z.number().int().nullable(),
+  last_scan_at: z.string().nullable(),
+  accepted: z.number().int(),
+  total: z.number().int(),
+});
+export type ConventionList = z.infer<typeof ConventionList>;
+
+export const ConventionScanResult = z.object({
+  sampled_files: z.number().int(),
+  returned: z.number().int(),
+  dropped: z.number().int(),
+  saved: z.number().int(),
+  conventions: z.array(ConventionCandidate),
+});
+export type ConventionScanResult = z.infer<typeof ConventionScanResult>;
+
+export const UpdateConventionInput = z
+  .object({
+    rule: z.string().trim().min(1).max(500).optional(),
+    status: ConventionStatus.optional(),
+  })
+  .refine((b) => b.rule !== undefined || b.status !== undefined, {
+    message: 'Provide rule and/or status',
+  });
+export type UpdateConventionInput = z.infer<typeof UpdateConventionInput>;
+
+/** Prefilled values for the "Create skill from conventions" dialog. */
+export const ConventionSkillDraft = z.object({
+  name: z.string(),
+  description: z.string(),
+  type: SkillType,
+  enabled: z.boolean(),
+  body: z.string(),
+  accepted_count: z.number().int(),
+  /** When a skill with `name` exists, its id and the version a save would publish. */
+  existing_skill_id: z.string().nullable(),
+  next_version: z.number().int(),
+});
+export type ConventionSkillDraft = z.infer<typeof ConventionSkillDraft>;
+
+export const SaveConventionSkillInput = z.object({
+  name: SkillName,
+  description: z.string().min(1),
+  type: SkillType,
+  enabled: z.boolean(),
+  body: z.string().min(1).max(100_000),
+});
+export type SaveConventionSkillInput = z.infer<typeof SaveConventionSkillInput>;
 
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a

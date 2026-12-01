@@ -2,25 +2,68 @@
   "page": {
     "crumbLab": "Skills Lab",
     "crumbConventions": "Conventions",
-    "headingPrefix": "Conventions in ",
-    "repoFallback": "repo",
-    "subtitle": "Scan the cloned repo to surface house-rules — each backed by evidence you can turn into a Skill.",
-    "scanning": "Scanning…",
+    "headingPrefix": "Conventions in",
+    "subtitle": "Detected from {count, plural, one {# sample file} other {# sample files}} · last scan {when}",
+    "subtitleNever": "Scan the repo to surface its house rules, each backed by code you can check.",
     "rescan": "Re-scan",
+    "scanning": "Scanning…",
     "runExtraction": "Run extraction",
-    "extractionFailed": "Extraction failed",
+    "rescanConfirm": "Re-scan deletes every convention for this repo, including accepted and rejected ones. Continue?",
+    "scanDone": "Saved {saved, plural, one {# convention} other {# conventions}}. Dropped {dropped} without proof.",
+    "scanFailed": "Scan failed.",
     "loadError": "Could not load conventions.",
+    "noRepo": {
+      "title": "No repo selected",
+      "body": "Pick a repo in the sidebar to scan its conventions."
+    },
     "empty": {
       "title": "No conventions extracted yet",
       "body": "Scan the repo to surface house-rules — naming, error handling, structure — each backed by evidence you can turn into a Skill.",
       "cta": "Run extraction"
     },
-    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files"
+    "noneSaved": {
+      "title": "No conventions with proof",
+      "body": "The last scan found no rule whose snippet could be found in a sampled file. Try again after the repo changes."
+    },
+    "deselectAll": "Deselect all",
+    "acceptedCount": "{accepted} of {total} accepted",
+    "createSkill": "Create skill"
   },
   "card": {
     "confidence": "Confidence",
+    "accept": "Accept",
     "accepted": "Accepted",
-    "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "reject": "Reject",
+    "rejected": "Rejected",
+    "edit": "Edit rule",
+    "save": "Save",
+    "cancel": "Cancel",
+    "copy": "Copy snippet",
+    "copied": "Snippet copied.",
+    "openOnGithub": "Open on GitHub",
+    "updateFailed": "Could not update this convention.",
+    "rejectedNoEdit": "Rejected conventions cannot be edited."
+  },
+  "dialog": {
+    "title": "Create skill from conventions",
+    "banner": "Merged from {count, plural, one {# accepted convention} other {# accepted conventions}} in {repo}. Everything below is editable before you save.",
+    "nameLabel": "Name",
+    "descriptionLabel": "Description",
+    "typeLabel": "Type",
+    "enabledLabel": "Enabled",
+    "enabledHint": "Whether this block is added to agents' prompts.",
+    "bodyLabel": "Skill body",
+    "unsaved": "unsaved",
+    "tokens": "{count} tokens",
+    "existing": "A skill with this name exists. Saving publishes v{version} of it.",
+    "savedAs": "Saved as v{version} · added to Skills Lab",
+    "cancel": "Cancel",
+    "create": "Create skill",
+    "update": "Update skill",
+    "saving": "Saving…",
+    "saved": "Saved \"{name}\" as v{version}.",
+    "openSkill": "Open skill",
+    "loadError": "Could not prepare the skill.",
+    "saveError": "Could not save the skill."
   }
 }

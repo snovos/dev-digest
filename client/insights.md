@@ -47,6 +47,12 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 - - **`Found multiple elements with the text` on a menu label** — an empty-state CTA and a menu item share "Create from scratch" → assert with `getAllByText` in `SkillsLibraryView.test.tsx` [2026-11-25]
   Verified: test run
   Confidence: high
+- **`.next/types/validator.ts`: Type '"/conventions"' does not satisfy the constraint 'AppRoutes'** — appears in `tsc --noEmit` right after adding a new `src/app/<route>/page.tsx`, because Next's generated route types are stale → ignore it until `pnpm dev` or `pnpm build` regenerates `.next/types`; source files are fine [2026-11-30]
+  Verified: only error in `pnpm exec tsc --noEmit -p tsconfig.json`; all source typechecks
+  Confidence: high
+- **`tsc` reports missing `@devdigest/shared` exports that do exist** — after copying `contracts/knowledge.ts` into `src/vendor/shared`, the first `tsc` (tsconfig `incremental: true`) reported TS2305 for the new names; a second run was clean → re-run before chasing the error [2026-11-30]
+  Verified: same command, second run, no errors
+  Confidence: medium
 
 ## Session notes
 

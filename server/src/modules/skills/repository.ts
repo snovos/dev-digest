@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { SkillSource, SkillType } from '@devdigest/shared';
@@ -36,6 +36,18 @@ export interface ActiveSkillRow {
   body: string;
 }
 
+/**
+ * `<column> IN ($1::uuid, $2::uuid, …)`. Drizzle expands a JS array passed to
+ * `sql` into separate params, so `= ANY(${ids}::uuid[])` breaks (one id becomes
+ * `($2)::uuid[]`). Callers must pass a non-empty list.
+ */
+export function idIn(column: SQL, ids: string[]): SQL {
+  return sql`${column} IN (${sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  )})`;
+}
+
 export class SkillsRepository {
   constructor(private db: Db) {}
 
@@ -52,6 +64,15 @@ export class SkillsRepository {
       .select()
       .from(t.skills)
       .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.id, id)))
+      .limit(1);
+    return row;
+  }
+
+  async getByName(workspaceId: string, name: string): Promise<SkillRow | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, name)))
       .limit(1);
     return row;
   }
@@ -208,14 +229,14 @@ export class SkillsRepository {
       SELECT ar.id FROM agent_runs ar
       JOIN run_traces rt ON rt.run_id = ar.id
       WHERE ar.workspace_id = ${workspaceId}
-        AND ar.agent_id = ANY(${agentIds}::uuid[])
+        AND ${idIn(sql.raw('ar.agent_id'), agentIds)}
         AND strpos(coalesce(rt.trace->'prompt_assembly'->>'skills', ''), ${needle}) > 0`;
     const countRows = (await this.db.execute(
       sql`SELECT count(*)::int AS n FROM (${skillRuns}) s`,
     )) as unknown as { n: number }[];
     const runsOfAgentsRows = (await this.db.execute(sql`
       SELECT count(*)::int AS n FROM agent_runs
-      WHERE workspace_id = ${workspaceId} AND agent_id = ANY(${agentIds}::uuid[])`)) as unknown as { n: number }[];
+      WHERE workspace_id = ${workspaceId} AND ${idIn(sql.raw('agent_id'), agentIds)}`)) as unknown as { n: number }[];
     const findingRows = (await this.db.execute(sql`
       SELECT f.category AS category,
              count(*)::int AS total,

@@ -23,7 +23,7 @@ export const CAT: Record<Category, { icon: IconName; label: string }> = {
 
 export interface ButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
-  kind?: "primary" | "secondary" | "tertiary" | "ghost" | "danger";
+  kind?: "primary" | "secondary" | "tertiary" | "ghost" | "danger" | "positive";
   size?: "sm" | "md" | "lg";
   icon?: IconName;
   iconRight?: IconName;

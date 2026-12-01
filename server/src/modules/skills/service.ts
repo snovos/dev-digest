@@ -66,6 +66,46 @@ export class SkillsService {
     }
   }
 
+  async findByName(workspaceId: string, name: string): Promise<Skill | undefined> {
+    const row = await this.repo.getByName(workspaceId, name);
+    return row ? this.toDto(row) : undefined;
+  }
+
+  /**
+   * Save a skill built from conventions. New name → published v1 (source
+   * `extracted`). Existing name → fields updated and, when the body changed,
+   * a new version is published.
+   */
+  async saveExtracted(
+    workspaceId: string,
+    input: { name: string; description: string; type: SkillType; enabled: boolean; body: string },
+  ): Promise<Skill> {
+    const existing = await this.repo.getByName(workspaceId, input.name);
+    if (!existing) {
+      const row = await this.repo.insertPublished({
+        workspaceId,
+        name: input.name,
+        description: input.description,
+        type: input.type,
+        source: 'extracted',
+        body: input.body,
+      });
+      const saved = input.enabled ? row : await this.repo.update(workspaceId, row.id, { enabled: false });
+      return this.toDto(saved ?? row);
+    }
+    const updated = await this.repo.update(workspaceId, existing.id, {
+      description: input.description,
+      type: input.type,
+      enabled: input.enabled,
+      body: input.body,
+    });
+    if (!updated) throw new ConflictError('Skill disappeared while saving.');
+    const published = (await this.repo.publishedBodies([existing.id])).get(existing.id);
+    if (published !== updated.body) await this.repo.publish(updated, 'Updated from conventions');
+    const fresh = await this.repo.getById(workspaceId, existing.id);
+    return this.toDto(fresh ?? updated);
+  }
+
   /** Draft update (autosave). Never changes the published version. */
   async update(workspaceId: string, id: string, patch: UpdateSkillInput): Promise<Skill | undefined> {
     try {
