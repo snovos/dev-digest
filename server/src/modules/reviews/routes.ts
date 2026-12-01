@@ -55,7 +55,7 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
     reply.sse(
       (async function* () {
         // Bridge the in-memory RunBus to an async iterator the SSE plugin drains.
-        const queue: RunEvent[] = [];
+        const queue: any[] = [];
         let resolve: (() => void) | null = null;
         let done = false;
 
