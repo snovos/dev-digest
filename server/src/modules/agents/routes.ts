@@ -10,6 +10,9 @@ import { AgentsService } from './service.js';
 /** `/providers/:id` addresses a provider by name, not a uuid. */
 const ProviderParams = z.object({ id: Provider });
 
+/** `/agents/:id/skills/:skillId` — both uuids. */
+const AgentSkillParams = z.object({ id: z.string().uuid(), skillId: z.string().uuid() });
+
 /** `/agents/:id/versions/:version` — id is a uuid, version a positive integer. */
 const VersionParams = z.object({
   id: z.string().uuid(),
@@ -19,6 +22,7 @@ const VersionParams = z.object({
 /**
  * A2 — agents module (owner A2).
  *   GET    /agents                  → list (workspace-scoped)
+ *   GET    /agents/usage            → card figures (skills, runs, accept, cost) per agent
  *   GET    /agents/:id              → one agent
  *   POST   /agents                  → create
  *   PUT    /agents/:id              → update / toggle enabled (versions config)
@@ -26,6 +30,7 @@ const VersionParams = z.object({
  *   GET    /agents/:id/versions/:version → one config snapshot
  *   GET    /agents/:id/skills       → linked skills (ordered)
  *   POST   /agents/:id/skills       → set/reorder linked skills OR link one
+ *   DELETE /agents/:id/skills/:skillId → unlink one skill
  *   GET    /agents/:id/models       → dynamic model list for the agent's provider
  *   GET    /providers/:id/models    → dynamic model list for a provider (editor)
  */
@@ -74,6 +79,11 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
   app.get('/agents', async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     return service.list(workspaceId);
+  });
+
+  app.get('/agents/usage', async (req) => {
+    const { workspaceId } = await getContext(app.container, req);
+    return service.usage(workspaceId);
   });
 
   app.get('/agents/:id', { schema: { params: IdParams } }, async (req) => {
@@ -159,6 +169,17 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
         body.skill_ids !== undefined
           ? await service.setSkills(workspaceId, req.params.id, body.skill_ids)
           : await service.linkSkill(workspaceId, req.params.id, body.skill_id!, body.order);
+      if (!links) throw new NotFoundError('Agent not found');
+      return links;
+    },
+  );
+
+  app.delete(
+    '/agents/:id/skills/:skillId',
+    { schema: { params: AgentSkillParams } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      const links = await service.unlinkSkill(workspaceId, req.params.id, req.params.skillId);
       if (!links) throw new NotFoundError('Agent not found');
       return links;
     },

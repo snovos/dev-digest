@@ -5,10 +5,18 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
 ## What works
 
 - **Unit tests run without Docker**: `pnpm exec vitest run --exclude '**/*.it.test.ts'`. DB tests are the only ones that need Docker. [2026-11-20]
+- **Hermetic tests cover the skills pure logic** — `parseSkillMarkdown`, `readZip`, `formatSkillBlock` and `toSkillDto` have unit tests in `test/skills-pure.test.ts` → run the hermetic command [2026-11-25]
+  Verified: `pnpm exec vitest run --exclude '**/*.it.test.ts'` → 24 files, 194 tests passed
+  Confidence: high
+
 
 ## What does not work
 
 - **Starting the API on a fresh DB without migrating**: `relation "…" does not exist` on first request. Run `pnpm db:migrate` first. [2026-11-20]
+- **Skills DB lifecycle test skips without Docker** — `test/skills-lifecycle.it.test.ts` is skipped when `docker info` fails, so publish/restore/cascade/link-guard behavior is unverified on this machine → run it where Docker is available [2026-11-25]
+  Verified: `docker info` failed on the dev machine this session
+  Confidence: high
+
 
 ## Codebase patterns
 
@@ -17,23 +25,59 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
 - **New module wiring**: each feature is `src/modules/<name>/` with `routes.ts`, `service.ts`, `repository.ts`. Register it once in `src/modules/index.ts`. Plugins register before modules so they inherit helmet, cors, rate-limit, SSE and the error handler. [2026-11-20]
 - **Tests get adapters from `src/adapters/mocks.ts`**, injected via `src/platform/container.ts`. Do not import real adapters in hermetic tests. [2026-11-20]
 - **Rate limit is 120/min globally and is off when `NODE_ENV=test`.** `POST /pulls/:id/review` has a tighter cap. SSE and `/health*` are exempt. Watch for: a test that passes locally but would be throttled in production. [2026-11-20]
+- **Skill draft lives on `skills`, published rows in `skill_versions`** — `skills.body` is the autosaved draft; reviews read only the `skill_versions` row whose `version === skills.version` (`SkillsRepository.activeForAgent`) → never read `skills.body` for a review [2026-11-25]
+  Why: autosaved drafts must not change what a running review sees
+  Verified: code review; DB test not run (see What does not work)
+  Confidence: medium
+- **Agent skill links are tenancy-checked** — `AgentsService.linkSkill` and `setSkills` now call `AgentsRepository.skillIdsInWorkspace` before writing; before this, any skill UUID could be linked → keep the check when adding link paths [2026-11-25]
+  Verified: code review; DB test not run
+  Confidence: medium
+
 
 ## Tool and library notes
 
 - **Fastify route validation**: Zod schemas for `params`/`body`/response via `fastify-type-provider-zod`. One schema does both validation and serialization. Invalid input returns 422 before the handler runs. [2026-11-20]
+- **Drizzle `.returning()` destructure is possibly undefined** — `const [row] = await tx.insert(...).returning()` fails `TS18048` under this tsconfig → guard with `if (!row) throw` (`SkillsRepository.insertPublished`) [2026-11-25]
+  Verified: `pnpm typecheck` before and after the guard
+  Confidence: high
+
 
 ## Recurring errors and fixes
 
 - **`relation "…" does not exist` on first run** → cause: migrations skipped → fix: `pnpm db:migrate`. [2026-11-20]
 - **Run stuck in `running` after a crash** → expected: runs left in `running` are marked failed when the engine starts → fix: restart the server; no manual DB edit needed. [2026-11-20]
+- **Duplicate skill name → pg `23505` → 409** — insert/update of a clashing name throws a wrapped unique violation → `isUniqueViolation` (`skills/helpers.ts`) checks `err.code` and `err.cause.code`, then `ConflictError` maps it to 409 [2026-11-25]
+  Verified: unit test of `isUniqueViolation`; the wrapped shape from the real driver not yet run
+  Confidence: medium
+
 
 ## Session notes
 
-- _None yet._
+- - **Skills feature build, server side** — schema, module, review wiring and the agent unlink route were added; the migration for `skills_workspace_name_uq` and `skill_versions.note` was not generated (see Open questions) [2026-11-25]
+  Verified: `pnpm typecheck` clean; hermetic suite 194 passed
+  Confidence: high
 
 ## Open questions
 
-- _None yet._
+- - **Skills migration not generated** — `pnpm db:generate` was blocked by an auto-mode permission check, so the unique index and `note` column have no migration yet → settled by the user running `pnpm db:generate`, reviewing the SQL, then `pnpm db:migrate` and the `.it` tests [2026-11-25]
+  Confidence: medium
+- **Agent link guard and skill lifecycle unverified against Postgres** — the `.it` tests are unrun → settled by running `pnpm exec vitest run .it.test` with Docker [2026-11-25]
+  Confidence: medium
+
+## Decisions
+
+- **Zip import uses node `zlib`, no zip library** — no zip package is installed and adding one needs a network install → `readZip` (`skills/zip.ts`) reads stored and deflate entries, rejects encrypted, ZIP64, and `..`/absolute paths, and caps expansion at 10 MB [2026-11-25]
+  Why: keeps the dependency list unchanged for a small, bounded reader
+  Verified: `test/skills-pure.test.ts` readZip cases
+  Confidence: high
+- **Skill block header carries the version** — `formatSkillBlock` writes `### name (vN)` before each body, so the run trace shows which text was used without changing `RunTrace` [2026-11-25]
+  Why: reproducibility per run without a contract change
+  Verified: unit test `prompt blocks`
+  Confidence: high
+- **Skill usage is found by matching the trace header string** — the Stats tab counts runs whose `prompt_assembly.skills` contains `### <name> (v`; the format is written by `formatSkillBlock` (`skills/helpers.ts`) → changing that header breaks Stats silently, so change `SkillsRepository.usageCounts` in the same commit [2026-11-30]
+  Why: no join table links runs to skills; the trace is the only record of which skill text a run used
+  Verified: code review only; `skills-lifecycle.it.test.ts` stats case not run (no Docker)
+  Confidence: medium
 
 ## Legacy entries
 

@@ -4,11 +4,14 @@ import type {
   AgentSkillLink,
   AgentVersion,
   CiFailOn,
+  AgentUsage,
   ModelInfo,
   Provider,
   ReviewStrategy,
 } from '@devdigest/shared';
 import { AgentsRepository } from './repository.js';
+import { NotFoundError } from '../../platform/errors.js';
+import { runCost } from '../reviews/run-cost.js';
 import { toAgentDto, toAgentVersionDto } from './helpers.js';
 
 /**
@@ -58,6 +61,32 @@ export class AgentsService {
   async list(workspaceId: string): Promise<Agent[]> {
     const rows = await this.repo.list(workspaceId);
     return rows.map(toAgentDto);
+  }
+
+  /** Card figures for every agent: skills, runs, accept rate and mean derived cost. */
+  async usage(workspaceId: string): Promise<AgentUsage[]> {
+    const [agents, skillCounts, runs, decisions] = await Promise.all([
+      this.repo.list(workspaceId),
+      this.repo.skillCounts(workspaceId),
+      this.repo.runRows(workspaceId),
+      this.repo.decisionCounts(workspaceId),
+    ]);
+    const book = this.container.priceBook;
+    return agents.map((a) => {
+      const mine = runs.filter((r) => r.agentId === a.id);
+      const costs = mine
+        .map((r) => runCost(book, r.model, r.tokensIn, r.tokensOut))
+        .filter((c): c is number => c !== null);
+      const d = decisions.get(a.id) ?? { accepted: 0, dismissed: 0 };
+      const decided = d.accepted + d.dismissed;
+      return {
+        id: a.id,
+        skill_count: skillCounts.get(a.id) ?? 0,
+        runs: mine.length,
+        accept_rate: decided > 0 ? d.accepted / decided : null,
+        avg_cost: costs.length > 0 ? costs.reduce((n, c) => n + c, 0) / costs.length : null,
+      };
+    });
   }
 
   async get(workspaceId: string, id: string): Promise<Agent | undefined> {
@@ -152,6 +181,10 @@ export class AgentsService {
   ): Promise<AgentSkillLink[] | undefined> {
     const agent = await this.repo.getById(workspaceId, agentId);
     if (!agent) return undefined;
+    const allowed = new Set(await this.repo.skillIdsInWorkspace(workspaceId, skillIds));
+    if (allowed.size !== new Set(skillIds).size) {
+      throw new NotFoundError('One or more skills were not found in this workspace.');
+    }
     await this.repo.setSkills(agentId, skillIds);
     return this.skillLinks(agentId);
   }
@@ -165,9 +198,24 @@ export class AgentsService {
   ): Promise<AgentSkillLink[] | undefined> {
     const agent = await this.repo.getById(workspaceId, agentId);
     if (!agent) return undefined;
+    if ((await this.repo.skillIdsInWorkspace(workspaceId, [skillId])).length === 0) {
+      throw new NotFoundError('Skill not found in this workspace.');
+    }
     const existing = await this.repo.linkedSkills(agentId);
     const resolvedOrder = order ?? existing.length;
     await this.repo.linkSkill(agentId, skillId, resolvedOrder);
+    return this.skillLinks(agentId);
+  }
+
+  /** Unlink one skill from an agent (the checkbox "off" action). */
+  async unlinkSkill(
+    workspaceId: string,
+    agentId: string,
+    skillId: string,
+  ): Promise<AgentSkillLink[] | undefined> {
+    const agent = await this.repo.getById(workspaceId, agentId);
+    if (!agent) return undefined;
+    await this.repo.unlinkSkill(agentId, skillId);
     return this.skillLinks(agentId);
   }
 

@@ -5,10 +5,16 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 ## What works
 
 - **Component tests need no API**: `pnpm test` (vitest + jsdom) mocks `fetch`. Browser journeys are covered by `e2e/`, not here. [2026-11-20]
+- **Client skills UI tests and typecheck pass** — 27 test files, 108 tests, including the new skills screens, `SkillsTab` and the line-diff helper → run the full suite [2026-11-25]
+  Verified: `pnpm exec vitest run` 27 passed; `npx tsc --noEmit -p tsconfig.json` clean
+  Confidence: high
+
 
 ## What does not work
 
-- _None yet._
+- - **Vitest path filter with brackets matches nothing** — `pnpm exec vitest run "src/app/agents/[id]"` → "No test files found", because `[id]` is read as a glob → filter by file name, e.g. `pnpm exec vitest run SkillsTab` [2026-11-25]
+  Verified: run in this session
+  Confidence: high
 
 ## Codebase patterns
 
@@ -17,22 +23,53 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 - **Vendored copies, not packages**: `src/vendor/ui` (`@devdigest/ui`) and `src/vendor/shared` (`@devdigest/shared`). A contract change must be copied to the server's `src/vendor/shared` too. Watch for: a type error that appears on only one side of the API boundary. [2026-11-20]
 - **App-shell chrome** (nav, breadcrumbs, `g`-then-key shortcuts) lives in `src/components/app-shell`. [2026-11-20]
 - **UI strings go in `messages/<locale>/*.json`** (next-intl), never hard-coded in components. [2026-11-20]
+- **Client vendored contracts drifted from server** — `client/src/vendor/shared/contracts/knowledge.ts` lacked the `AgentVersion*` schemas; this session synced that one file. `adapters.ts`, `eval-ci.ts`, `productionize.ts` and `trace.ts` still differ → sync the file you change and check with `diff -r server/src/vendor/shared client/src/vendor/shared` [2026-11-25]
+  Verified: `diff -r` output in this session
+  Confidence: high
+- **Skill mutations invalidate through one helper** — `useSkillInvalidation` in `src/lib/hooks/skills.ts` clears `skills`, `skill`, `skill-versions` and `agent-skills`; new skill mutations should reuse it rather than invalidate ad hoc [2026-11-25]
+  Confidence: high
+
 
 ## Tool and library notes
 
-- _None yet._
+- - **Kit `FormField` labels are not tied to inputs** — `getByRole("textbox", { name })` fails for `Textarea`; query by placeholder or `document.querySelector("textarea")` [2026-11-25]
+  Verified: failing test run in `CreateSkillModal.test.tsx`
+  Confidence: high
+- **Kit `Checkbox` and `Toggle` roles** — `Checkbox` renders `role="checkbox"` (a button with `aria-checked`); `Toggle` renders `role="switch"` → query these roles in tests [2026-11-25]
+  Verified: read `src/vendor/ui/kit/Checkbox.tsx` and `primitives/Toggle.tsx`; `SkillsTab.test.tsx` passes
+  Confidence: high
+- **Icon names must exist in the kit map** — `"Save"` and `"Trash2"` are not in `src/vendor/ui/icons.tsx` → TS2322 at `SkillEditor.tsx`; use names from the `Icon` object (`Sparkles`, `Trash`) [2026-11-25]
+  Verified: `npx tsc --noEmit` error then clean
+  Confidence: high
 
 ## Recurring errors and fixes
 
-- _None yet._
+- - **`Found multiple elements with the text` on a menu label** — an empty-state CTA and a menu item share "Create from scratch" → assert with `getAllByText` in `SkillsLibraryView.test.tsx` [2026-11-25]
+  Verified: test run
+  Confidence: high
 
 ## Session notes
 
-- _None yet._
+- - **Skills feature build, client side** — library, detail/editor, import dialog, create modal and agent Skills tab added; `pnpm build` not run [2026-11-25]
+  Verified: vitest and tsc as above
+  Confidence: high
 
 ## Open questions
 
-- _None yet._
+- - **Client production build not run** — `pnpm build` was not run this session → settled by running it [2026-11-25]
+  Confidence: medium
+- **No e2e journey for skills yet** — the spec's e2e journey in `e2e/` is not written → settled when that journey is added [2026-11-25]
+  Confidence: medium
+
+## Decisions
+
+- **Agent Skills tab has no optimistic state** — `SkillsTab.tsx` renders links from `useAgentSkillLinks`; a failed change reverts when the refetch runs → keeps the server as the only source, matching "saves on the fly" [2026-11-25]
+  Confidence: high
+- **Publish flushes the autosave first** — `SkillEditor.onPublish` saves pending edits before publishing, so the published text is what the user saw [2026-11-25]
+  Why: without the flush, a publish right after typing would release the previous draft
+  Confidence: high
+- **`messages/en/skills.json` rewritten to agreed scope** — the old copy described URL import and "untrusted" skills, which the agreed scope dropped → keys now match the components; audit with the key-check script before adding copy [2026-11-25]
+  Confidence: high
 
 ## Legacy entries
 
