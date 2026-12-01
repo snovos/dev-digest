@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
@@ -202,6 +202,58 @@ export class AgentsRepository {
   async skillIdsForAgent(agentId: string): Promise<string[]> {
     const links = await this.linkedSkills(agentId);
     return links.map((l) => l.skill.id);
+  }
+
+  /** Linked-skill count per agent id. */
+  async skillCounts(workspaceId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({ agentId: t.agentSkills.agentId, n: sql<number>`count(*)::int` })
+      .from(t.agentSkills)
+      .innerJoin(t.agents, eq(t.agentSkills.agentId, t.agents.id))
+      .where(eq(t.agents.workspaceId, workspaceId))
+      .groupBy(t.agentSkills.agentId);
+    return new Map(rows.map((r) => [r.agentId, r.n]));
+  }
+
+  /** Per-agent run rows (model + tokens) for runs that belong to an agent. */
+  async runRows(workspaceId: string): Promise<{ agentId: string; model: string | null; tokensIn: number | null; tokensOut: number | null }[]> {
+    const rows = await this.db
+      .select({
+        agentId: t.agentRuns.agentId,
+        model: t.agentRuns.model,
+        tokensIn: t.agentRuns.tokensIn,
+        tokensOut: t.agentRuns.tokensOut,
+      })
+      .from(t.agentRuns)
+      .where(and(eq(t.agentRuns.workspaceId, workspaceId), sql`${t.agentRuns.agentId} is not null`));
+    return rows.map((r) => ({ ...r, agentId: r.agentId! }));
+  }
+
+  /** Accepted / dismissed finding counts per agent, via the reviews that produced them. */
+  async decisionCounts(workspaceId: string): Promise<Map<string, { accepted: number; dismissed: number }>> {
+    const rows = await this.db
+      .select({
+        agentId: t.reviews.agentId,
+        accepted: sql<number>`count(*) filter (where ${t.findings.acceptedAt} is not null)::int`,
+        dismissed: sql<number>`count(*) filter (where ${t.findings.dismissedAt} is not null)::int`,
+      })
+      .from(t.findings)
+      .innerJoin(t.reviews, eq(t.findings.reviewId, t.reviews.id))
+      .where(and(eq(t.reviews.workspaceId, workspaceId), sql`${t.reviews.agentId} is not null`))
+      .groupBy(t.reviews.agentId);
+    const out = new Map<string, { accepted: number; dismissed: number }>();
+    for (const r of rows) if (r.agentId) out.set(r.agentId, { accepted: r.accepted, dismissed: r.dismissed });
+    return out;
+  }
+
+  /** Subset of `ids` that exist as skills in this workspace (tenancy guard for links). */
+  async skillIdsInWorkspace(workspaceId: string, ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ id: t.skills.id })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, ids)));
+    return rows.map((r) => r.id);
   }
 
   /** Link a skill to an agent at a given order (idempotent: upserts order). */

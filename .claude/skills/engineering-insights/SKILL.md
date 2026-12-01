@@ -14,7 +14,7 @@ Each package keeps one append-only file of hard-won, specific knowledge:
 | `reviewer-core/…` | `reviewer-core/insights.md` |
 | `e2e/…` | `e2e/insights.md` |
 
-Rules live in the root `CLAUDE.md` and each package's `CLAUDE.md`. Setup lives in the READMEs. Insights hold what is learned while working and is not obvious from those.
+Rules live in the root `AGENTS.md` and each package's `AGENTS.md`. Setup lives in the READMEs. Insights hold what is learned while working and is not obvious from those.
 
 ## Trigger 1: session start (read)
 
@@ -95,7 +95,7 @@ Appending to a section means adding the entry after that section's last line, be
 
 ## Known risks (from research)
 
-- **Wrap-up is a manual trigger, so it can be skipped.** Sessions that end without the wrap-up learn nothing. Mitigation: the root `CLAUDE.md` "Session context and end of session" section requires the wrap-up. A hook-based trigger would be more reliable but is not set up.
+- **Wrap-up is a manual trigger, so it can be skipped.** Sessions that end without the wrap-up learn nothing. Mitigation: the root `AGENTS.md` "Session context and end of session" section requires the wrap-up. A hook-based trigger would be more reliable but is not set up.
 - **Wrap-up output is a draft.** A model may summarize a session wrongly. Entries should reflect what was verified in the session, and the user can spot-check them in git.
 - **Long files lose signal.** If a file grows past about 200 entries, the signal drops. Since entries are append-only, do not prune. Instead, raise this as an open question for the user to decide on splitting the file by domain.
 - **Stale or contradictory entries accumulate.** Append-only keeps wrong entries in place. Correct them with a dated `Correction:` entry, never by editing.
@@ -107,5 +107,5 @@ Appending to a section means adding the entry after that section's last line, be
 
 - Never write an entry to another module's file, even if it was found while working elsewhere. Write it to the file for the module where the problem was found.
 - Never put secrets, personal data, or credentials in an insights file.
-- Do not duplicate `CLAUDE.md` rules or README setup steps. Link to them instead.
+- Do not duplicate `AGENTS.md` rules or README setup steps. Link to them instead.
 - Only record facts supported by the code or by a run you did. Record guesses under Open questions.

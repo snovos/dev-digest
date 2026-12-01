@@ -10,6 +10,7 @@ import messages from "../../../../../../../messages/en/prReview.json";
 import { PRRow } from "./PRRow";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("@/lib/hooks/reviews", () => ({ usePrReviews: () => ({ data: undefined, isLoading: false }) }));
 
 afterEach(cleanup);
 

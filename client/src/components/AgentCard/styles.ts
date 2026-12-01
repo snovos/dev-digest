@@ -40,6 +40,16 @@ export const s = {
     textOverflow: "ellipsis",
   } satisfies CSSProperties,
   metaRow: { display: "flex", alignItems: "center", gap: 8 } satisfies CSSProperties,
+  footer: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTop: "1px solid var(--border)",
+    display: "flex",
+    gap: 12,
+    alignItems: "center",
+    color: "var(--text-muted)",
+    fontSize: 12.5,
+  } satisfies CSSProperties,
   modelChip: (color: string): CSSProperties => ({
     fontSize: 12,
     fontWeight: 600,

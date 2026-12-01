@@ -3,12 +3,19 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
+import type { Agent, AgentUsage, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
   return useQuery({
     queryKey: ["agents"],
     queryFn: () => api.get<Agent[]>("/agents"),
+  });
+}
+
+export function useAgentUsage() {
+  return useQuery({
+    queryKey: ["agents-usage"],
+    queryFn: () => api.get<AgentUsage[]>("/agents/usage"),
   });
 }
 

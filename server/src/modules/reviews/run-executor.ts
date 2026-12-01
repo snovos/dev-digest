@@ -1,6 +1,7 @@
 import type { Container } from '../../platform/container.js';
 import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
 import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import { SkillsService } from '../skills/service.js';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -181,6 +182,12 @@ export class ReviewRunExecutor {
       const repoMap = repoIntelOn ? await this.buildRepoMapDigest(pull.repoId, runLog) : undefined;
       const rankNote = repoIntelOn ? await this.buildRankNote(pull.repoId, diff, runLog) : '';
 
+      // Skills: enabled + linked skills, link order, latest PUBLISHED body only.
+      // Resolved here (server owns I/O); reviewer-core renders them into the prompt
+      // and the run trace records the block in prompt_assembly.skills.
+      const skillBlocks = await new SkillsService(this.container).activeBlocksForAgent(agent.id);
+      if (skillBlocks.length > 0) runLog.info(`Injecting ${skillBlocks.length} skill(s) into the prompt`);
+
       const task = taskLine(pull) + rankNote;
 
       // ---- Engine: assemble → single-pass → grounding -----------------------
@@ -203,6 +210,8 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Linked, enabled skills (see above). Omitted when none are active.
+        ...(skillBlocks.length > 0 ? { skills: skillBlocks } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),

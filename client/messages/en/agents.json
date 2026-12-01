@@ -1,7 +1,10 @@
 {
   "card": {
     "noDescription": "No description",
-    "skillCount": "{count} skills"
+    "skillCount": "{count} skills",
+    "runs": "{count} runs",
+    "accept": "{value} accept",
+    "avgCost": "{value} avg"
   },
   "list": {
     "breadcrumbLab": "Skills Lab",
@@ -89,9 +92,18 @@
   },
   "skills": {
     "title": "Skills",
-    "enabledCount": "{linked} of {total} enabled",
+    "enabledCount": "{linked} of {total} linked",
     "filterPlaceholder": "Filter skills…",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Toggle to attach."
+    "orderHint": "Check to link a skill to this agent. Drag linked skills to reorder: earlier skills appear earlier in the prompt. Changes save immediately.",
+    "empty": {
+      "title": "No skills in the library",
+      "body": "Create or import skills from the Skills page first."
+    },
+    "disabledGlobally": "disabled globally",
+    "unpublished": "draft",
+    "linkError": "Could not update this agent’s skills. The change was reverted.",
+    "dragHandle": "Drag to reorder",
+    "noMatch": "No skills match this filter."
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."

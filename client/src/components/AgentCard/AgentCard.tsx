@@ -1,25 +1,24 @@
-/* AgentCard — model chip, skills count, enabled toggle. Stats are an A5 mount;
-   we render the provider/model + skill count here. */
+/* AgentCard — model chip, skill count, usage footer (runs, accept, avg cost), enabled toggle. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon, Badge, Toggle } from "@devdigest/ui";
-import type { Agent } from "@devdigest/shared";
-import { useDeleteAgent } from "../../../../lib/hooks/agents";
+import type { Agent, AgentUsage } from "@devdigest/shared";
+import { useDeleteAgent } from "@/lib/hooks/agents";
 import { modelColor } from "./helpers";
 import { s } from "./styles";
 
 export function AgentCard({
   ag,
   active,
-  skillCount,
+  usage,
   onClick,
   onToggle,
 }: {
   ag: Agent;
   active?: boolean;
-  skillCount?: number;
+  usage?: AgentUsage;
   onClick?: () => void;
   onToggle?: (enabled: boolean) => void;
 }) {
@@ -63,12 +62,29 @@ export function AgentCard({
         <span className="mono" style={s.modelChip(color)}>
           {ag.model}
         </span>
-        {skillCount != null && (
+        {usage && (
           <Badge color="var(--text-secondary)" icon="Sparkles">
-            {t("card.skillCount", { count: skillCount })}
+            {t("card.skillCount", { count: usage.skill_count })}
           </Badge>
         )}
       </div>
+      {usage && (
+        <div style={s.footer}>
+          <span>{t("card.runs", { count: usage.runs })}</span>
+          <span style={{ color: usage.accept_rate == null ? undefined : "var(--ok)" }}>
+            {usage.accept_rate == null ? "—" : t("card.accept", { value: pct(usage.accept_rate) })}
+          </span>
+          <span className="mono">{usage.avg_cost == null ? "—" : t("card.avgCost", { value: usd(usage.avg_cost) })}</span>
+        </div>
+      )}
     </div>
   );
+}
+
+function pct(ratio: number): string {
+  return `${Math.round(ratio * 100)}%`;
+}
+
+function usd(amount: number): string {
+  return `$${amount.toFixed(2)}`;
 }

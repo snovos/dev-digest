@@ -119,6 +119,8 @@
     "modalTitle": "{count, plural, one {# finding} other {# findings}}",
     "tabAll": "All",
     "empty": "No findings for this severity",
-    "noFindings": "No findings"
+    "noFindings": "No findings",
+    "popoverLabel": "Findings for this pull request",
+    "loading": "Loading findings…"
   }
 }

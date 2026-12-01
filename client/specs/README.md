@@ -5,7 +5,7 @@ acceptance criteria, and its edge cases. Specs describe the intended behavior;
 the code and the tests are how that behavior is checked.
 
 For how the app is built and run, see [`../docs/README.md`](../docs/README.md)
-and [`../README.md`](../README.md). For agent rules, see [`../CLAUDE.md`](../CLAUDE.md).
+and [`../README.md`](../README.md). For agent rules, see [`../AGENTS.md`](../AGENTS.md).
 
 ## What belongs here
 
