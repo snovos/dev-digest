@@ -163,3 +163,20 @@ describe('isUniqueViolation', () => {
     expect(isUniqueViolation(new Error('x'))).toBe(false);
   });
 });
+
+describe('idIn (raw SQL id list)', () => {
+  it('renders one param per id, for one id and for many', async () => {
+    const { PgDialect } = await import('drizzle-orm/pg-core');
+    const { sql } = await import('drizzle-orm');
+    const { idIn } = await import('../src/modules/skills/repository.js');
+    const dialect = new PgDialect();
+    expect(dialect.sqlToQuery(idIn(sql.raw('ar.agent_id'), ['a1']))).toMatchObject({
+      sql: 'ar.agent_id IN ($1::uuid)',
+      params: ['a1'],
+    });
+    expect(dialect.sqlToQuery(idIn(sql.raw('agent_id'), ['a1', 'a2']))).toMatchObject({
+      sql: 'agent_id IN ($1::uuid, $2::uuid)',
+      params: ['a1', 'a2'],
+    });
+  });
+});

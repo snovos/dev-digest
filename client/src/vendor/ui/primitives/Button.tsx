@@ -4,7 +4,7 @@ import { type ButtonProps } from "./tokens";
 
 export type { ButtonProps };
 
-type ButtonKind = "primary" | "secondary" | "tertiary" | "ghost" | "danger";
+type ButtonKind = "primary" | "secondary" | "tertiary" | "ghost" | "danger" | "positive";
 type Size = "sm" | "md" | "lg";
 
 export function Button({
@@ -56,6 +56,8 @@ export function Button({
     },
     ghost: { background: "transparent", color: "var(--text-secondary)", borderColor: "var(--border)" },
     danger: { background: "transparent", color: "var(--crit)", borderColor: "var(--border-strong)" },
+    // Green mirror of `danger` (e.g. Accept next to Reject).
+    positive: { background: "transparent", color: "var(--ok)", borderColor: "var(--border-strong)" },
   };
   const hoverMap: Record<ButtonKind, React.CSSProperties> = {
     primary: { background: "var(--accent-hover)", borderColor: "var(--accent-hover)" },
@@ -63,6 +65,7 @@ export function Button({
     tertiary: { background: "var(--bg-hover)", color: "var(--text-primary)" },
     ghost: { background: "var(--bg-hover)", color: "var(--text-primary)" },
     danger: { background: "var(--crit-bg)", borderColor: "var(--crit)" },
+    positive: { background: "var(--ok-bg)", borderColor: "var(--ok)" },
   };
   const hover = h ? hoverMap[kind] : {};
   return (

@@ -32,7 +32,10 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
 - **Agent skill links are tenancy-checked** — `AgentsService.linkSkill` and `setSkills` now call `AgentsRepository.skillIdsInWorkspace` before writing; before this, any skill UUID could be linked → keep the check when adding link paths [2026-11-25]
   Verified: code review; DB test not run
   Confidence: medium
-
+- **`ConventionsService` takes optional `deps` for hermetic tests** — `new ConventionsService(container, { repo, resolveModel })` swaps the DB repository and the feature-model lookup (which reads `settings` from the DB), so the scan can be tested with `MockLLMProvider` and a temp clone (`test/conventions-pure.test.ts`) [2026-11-30]
+  Why: the "one model call" and "no call when unindexed" rules need a test that runs without Docker
+  Verified: `pnpm exec vitest run test/conventions-pure.test.ts` → 9 passed
+  Confidence: high
 
 ## Tool and library notes
 
@@ -49,7 +52,9 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
 - **Duplicate skill name → pg `23505` → 409** — insert/update of a clashing name throws a wrapped unique violation → `isUniqueViolation` (`skills/helpers.ts`) checks `err.code` and `err.cause.code`, then `ConflictError` maps it to 409 [2026-11-25]
   Verified: unit test of `isUniqueViolation`; the wrapped shape from the real driver not yet run
   Confidence: medium
-
+- **`Failed query: … ANY(($2)::uuid[])` from a raw `sql` template** — Drizzle expands a JS array interpolated into `sql\`\`` into separate params, so `= ANY(${ids}::uuid[])` becomes a scalar cast to an array and Postgres rejects it → build the list with `idIn(column, ids)` (`skills/repository.ts`), which uses `sql.join` to render `IN ($1::uuid, …)`; or use Drizzle's `inArray` when no table alias is involved [2026-11-30]
+  Verified: `test/skills-pure.test.ts` renders the SQL through `PgDialect.sqlToQuery`
+  Confidence: high
 
 ## Session notes
 
