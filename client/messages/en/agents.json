@@ -107,5 +107,14 @@
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."
+  },
+  "delete": {
+    "button": "Delete agent",
+    "title": "Delete \"{name}\"?",
+    "body": "This removes the agent, its config history and its skill links. Past reviews and runs stay in the history.",
+    "confirm": "Delete agent",
+    "cancel": "Cancel",
+    "deleted": "Deleted \"{name}\".",
+    "failed": "Could not delete the agent."
   }
 }

@@ -108,7 +108,7 @@ export function SkillVersions({ skill }: { skill: Skill }) {
                 </div>
               )}
             </div>
-            {diffOpen && <VersionDiff version={v.version} body={v.body} previousBody={previous?.body} />}
+            {diffOpen && <VersionDiff version={v.version} current={v} previous={previous} />}
           </div>
         );
       })}
@@ -116,21 +116,39 @@ export function SkillVersions({ skill }: { skill: Skill }) {
   );
 }
 
-function VersionDiff({ version, body, previousBody }: { version: number; body: string; previousBody: string | undefined }) {
+function VersionDiff({
+  version,
+  current,
+  previous,
+}: {
+  version: number;
+  current: SkillVersion;
+  previous: SkillVersion | undefined;
+}) {
   const t = useTranslations("skills");
-  if (previousBody === undefined) {
+  if (previous === undefined) {
     return <div style={{ color: "var(--text-muted)", fontSize: 12.5 }}>{t("versions.diffFirst")}</div>;
   }
-  const lines = lineDiff(previousBody, body);
-  const changed = lines.some((l) => l.kind !== "same");
+  const lines = lineDiff(previous.body, current.body);
+  const descriptionChanged =
+    previous.description !== null && current.description !== null && previous.description !== current.description;
+  const changed = descriptionChanged || lines.some((l) => l.kind !== "same");
   return (
     <div>
       <div style={{ color: "var(--text-muted)", fontSize: 12.5, marginBottom: 6 }}>
         {t("versions.diffTitle", { version, previous: version - 1 })}
       </div>
+      {descriptionChanged && (
+        <div data-testid="description-diff" style={{ fontSize: 12.5, marginBottom: 8 }}>
+          <span style={{ color: "var(--text-muted)" }}>{t("versions.descriptionChanged")} </span>
+          <span style={{ textDecoration: "line-through", color: "var(--crit)" }}>{previous.description}</span>
+          {" → "}
+          <span style={{ color: "var(--ok)" }}>{current.description}</span>
+        </div>
+      )}
       {!changed ? (
         <div style={{ color: "var(--text-muted)", fontSize: 12.5 }}>{t("versions.noChanges")}</div>
-      ) : (
+      ) : !lines.some((l) => l.kind !== "same") ? null : (
         <pre data-testid="version-diff" style={{ margin: 0, fontFamily: "var(--font-mono)", fontSize: 12, whiteSpace: "pre-wrap" }}>
           {lines.map((l, i) => (
             <div

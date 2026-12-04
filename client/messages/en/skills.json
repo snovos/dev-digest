@@ -114,7 +114,8 @@
     "restored": "Restored v{version}. It is now the current version (v{current}) and reviews use it from the next run.",
     "noNote": "No change note",
     "count": "{count, plural, one {# version} other {# versions}}",
-    "hide": "Hide"
+    "hide": "Hide",
+    "descriptionChanged": "Description:"
   },
   "create": {
     "title": "Create skill",

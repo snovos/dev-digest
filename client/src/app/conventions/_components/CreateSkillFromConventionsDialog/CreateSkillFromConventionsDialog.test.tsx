@@ -9,7 +9,8 @@ import { ToastProvider } from "@/lib/toast";
 const saveAsync = vi.fn();
 let draft: ConventionSkillDraft;
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/hooks/conventions", () => ({
   useConventionSkillDraft: () => ({ data: draft, isLoading: false, isError: false }),
   useSaveConventionSkill: () => ({ mutateAsync: saveAsync, isPending: false }),
@@ -39,7 +40,8 @@ beforeEach(() => {
     existing_skill_id: null,
     next_version: 1,
   };
-  saveAsync.mockReset().mockResolvedValue({ name: "payments-api-conventions", version: 1 });
+  saveAsync.mockReset().mockResolvedValue({ id: "s7", name: "payments-api-conventions", version: 1 });
+  push.mockReset();
 });
 afterEach(cleanup);
 
@@ -61,6 +63,7 @@ describe("CreateSkillFromConventionsDialog", () => {
     fireEvent.click(screen.getByRole("switch"));
     fireEvent.click(screen.getByRole("button", { name: "Create skill" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(push).toHaveBeenCalledWith("/skills?skill=s7");
     expect(saveAsync).toHaveBeenCalledWith({
       name: "payments-api-conventions",
       description: "House rules",

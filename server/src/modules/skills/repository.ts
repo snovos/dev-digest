@@ -29,6 +29,12 @@ export interface SkillPatch {
   enabled?: boolean;
 }
 
+/** Published body and description of a skill's current version. */
+export interface PublishedVersion {
+  body: string;
+  description: string | null;
+}
+
 /** A linked, enabled skill's latest published body, in link order. */
 export interface ActiveSkillRow {
   name: string;
@@ -90,19 +96,23 @@ export class SkillsRepository {
     return out;
   }
 
-  /** skill id → published body at the skill's current published version. */
-  async publishedBodies(skillIds: string[]): Promise<Map<string, string>> {
-    const out = new Map<string, string>();
+  /** skill id → body and description of the skill's current published version. */
+  async publishedVersions(skillIds: string[]): Promise<Map<string, PublishedVersion>> {
+    const out = new Map<string, PublishedVersion>();
     if (skillIds.length === 0) return out;
     const rows = await this.db
-      .select({ skillId: t.skillVersions.skillId, body: t.skillVersions.body })
+      .select({
+        skillId: t.skillVersions.skillId,
+        body: t.skillVersions.body,
+        description: t.skillVersions.description,
+      })
       .from(t.skillVersions)
       .innerJoin(
         t.skills,
         and(eq(t.skillVersions.skillId, t.skills.id), eq(t.skillVersions.version, t.skills.version)),
       )
       .where(inArray(t.skillVersions.skillId, skillIds));
-    for (const r of rows) out.set(r.skillId, r.body);
+    for (const r of rows) out.set(r.skillId, { body: r.body, description: r.description });
     return out;
   }
 
@@ -136,6 +146,7 @@ export class SkillsRepository {
         skillId: row.id,
         version: 1,
         body: input.body,
+        description: input.description,
         note: null,
       });
       return row;
@@ -167,7 +178,7 @@ export class SkillsRepository {
     return this.db.transaction(async (tx) => {
       const [version] = await tx
         .insert(t.skillVersions)
-        .values({ skillId: skill.id, version: next, body: skill.body, note })
+        .values({ skillId: skill.id, version: next, body: skill.body, description: skill.description, note })
         .returning();
       if (!version) throw new Error('insert skill version returned no row');
       await tx.update(t.skills).set({ version: next }).where(eq(t.skills.id, skill.id));

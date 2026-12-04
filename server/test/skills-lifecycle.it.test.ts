@@ -84,6 +84,19 @@ d('skills lifecycle', () => {
     expect(again.statusCode).toBe(409);
   });
 
+  it('a description-only edit is a draft that can be published as a new version', async () => {
+    const app = await makeApp();
+    const skill = (await app.inject({ method: 'POST', url: '/skills', payload: { ...rubric, name: 'describe-me' } })).json();
+    const edited = (
+      await app.inject({ method: 'PUT', url: `/skills/${skill.id}`, payload: { description: 'Sharper description.' } })
+    ).json();
+    expect(edited.has_draft).toBe(true);
+    const pub = await app.inject({ method: 'POST', url: `/skills/${skill.id}/publish`, payload: {} });
+    expect(pub.statusCode).toBe(201);
+    expect(pub.json()).toMatchObject({ version: 2, description: 'Sharper description.' });
+    expect((await app.inject({ method: 'GET', url: `/skills/${skill.id}` })).json().has_draft).toBe(false);
+  });
+
   it('restore publishes the old text as a new current version and keeps history', async () => {
     const app = await makeApp();
     const skill = (await app.inject({ method: 'POST', url: '/skills', payload: { ...rubric, name: 'restore-me' } })).json();

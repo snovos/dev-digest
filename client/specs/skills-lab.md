@@ -36,7 +36,7 @@ at review time.
    - Top row: an icon tile tinted by type, the skill name in mono, the enable toggle, and a
      trash icon button for **Delete skill**.
    - Description, two lines maximum.
-   - Badges: type (`rubric` blue, `convention` green, `security` red, `custom` neutral) and
+   - Badges: type (`rubric` blue, `convention` green, `security` red, `custom` purple) and
      source with an icon (`Manual` pencil, `Imported` upload, `Extracted` wrench, `Community`
      globe).
    - Footer, separated by a rule: `N agents`, `NN% pull` (runs with the skill ÷ runs of linked
@@ -47,7 +47,9 @@ at review time.
    page: **Config**, **Preview**, **Stats**, **Versions** (order per the design mock). The pane
    header shows the name, type badge, `vN` badge, and Delete. The Preview tab shows the rendered
    published version as the reviewing agent receives it; if a draft has unpublished changes the
-   tab says so. The skill page at `/skills/:id` stays available for direct links.
+   tab says so. The selected skill is kept in `?skill=<id>`, so a newly created skill (Create from
+   scratch, or saved from Conventions) opens in this same split view. The skill page at
+   `/skills/:id` stays available for direct links.
 4. **Add Skill** menu: `Import from file` and `Create from scratch`.
    (`Import from URL` and `Search community skills…` are hidden until a later milestone.)
 5. Skill detail tabs, in this order: **Config** (editor), **Preview**, **Stats**, **Versions**.
@@ -64,8 +66,10 @@ at review time.
 - Shows the token count of the body beside the editor.
 
 ### Publish and versions
-1. Publish writes a `skill_versions` row (`skill_id`, `version`, `body`) and increments
-   `skills.version`. The body is the draft at publish time.
+1. Publish writes a `skill_versions` row (`skill_id`, `version`, `body`, `description`) and
+   increments `skills.version`. Body and description are the draft's at publish time. A change to
+   either one is a draft that can be published; versions from before descriptions were versioned
+   (`description` null) compare on the body only.
 2. Reviews use the **latest published** version only. Draft edits never reach a review.
 3. Versions tab (layout per the design mock): newest first, under a "Version history" heading with
    a count badge. Each row is a card: a `vN` chip (accent on the current version), the change note

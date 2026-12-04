@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Badge, Button, Dropdown, EmptyState, ErrorState, Markdown, Skeleton, TextInput } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
@@ -25,13 +25,23 @@ export function SkillsLibraryView() {
   const usage = useSkillUsage();
   const [deleting, setDeleting] = React.useState<Skill | null>(null);
   const [query, setQuery] = React.useState("");
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const search = useSearchParams();
+  const urlSkill = search.get("skill");
+  // The selected skill lives in ?skill= so a created or linked skill opens here, in the split view.
+  const [selectedId, setSelectedIdState] = React.useState<string | null>(urlSkill);
+  React.useEffect(() => {
+    setSelectedIdState(urlSkill);
+  }, [urlSkill]);
   const [creating, setCreating] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
 
   const visible = (skills ?? []).filter((s) => matchesSkill(s, query));
   const detail = useSkill(selectedId);
   const [tab, setTab] = React.useState<DetailTab>("config");
+  const setSelectedId = (id: string | null) => {
+    setSelectedIdState(id);
+    router.replace(id ? `/skills?skill=${id}` : "/skills");
+  };
   const selectSkill = (id: string) => {
     setSelectedId(id);
     setTab("config");
@@ -133,7 +143,9 @@ export function SkillsLibraryView() {
         <DeleteSkillDialog
           skill={deleting}
           onClose={() => setDeleting(null)}
-          onDeleted={() => setSelectedId((cur) => (cur === deleting.id ? null : cur))}
+          onDeleted={() => {
+            if (selectedId === deleting.id) setSelectedId(null);
+          }}
         />
       )}
     </div>

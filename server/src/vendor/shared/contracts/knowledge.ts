@@ -150,6 +150,8 @@ export const SkillVersion = z.object({
   skill_id: z.string(),
   version: z.number().int(),
   body: z.string(),
+  /** Description at publish time; null for versions from before descriptions were versioned. */
+  description: z.string().nullable(),
   note: z.string().nullable(),
   created_at: z.string(),
 });

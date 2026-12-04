@@ -5,7 +5,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon, Badge, Toggle } from "@devdigest/ui";
 import type { Agent, AgentUsage } from "@devdigest/shared";
-import { useDeleteAgent } from "@/lib/hooks/agents";
+import { DeleteAgentDialog } from "@/components/DeleteAgentDialog/DeleteAgentDialog";
 import { modelColor } from "./helpers";
 import { s } from "./styles";
 
@@ -15,17 +15,21 @@ export function AgentCard({
   usage,
   onClick,
   onToggle,
+  onDeleted,
 }: {
   ag: Agent;
   active?: boolean;
   usage?: AgentUsage;
   onClick?: () => void;
   onToggle?: (enabled: boolean) => void;
+  /** Called after this agent is deleted (e.g. leave its editor page). */
+  onDeleted?: () => void;
 }) {
   const t = useTranslations("agents");
-  const del = useDeleteAgent();
+  const [confirming, setConfirming] = React.useState(false);
   const color = modelColor(ag.model);
   return (
+    <>
     <div onClick={onClick} style={s.card(!!active, ag.enabled)}>
       <div style={s.headerRow}>
         <div style={s.iconBox}>
@@ -40,21 +44,20 @@ export function AgentCard({
         <button
           onClick={(e) => {
             e.stopPropagation();
-            if (window.confirm(`Delete agent "${ag.name}"? This cannot be undone.`)) del.mutate(ag.id);
+            setConfirming(true);
           }}
-          disabled={del.isPending}
-          title="Delete agent"
-          aria-label="Delete agent"
+          title={t("delete.button")}
+          aria-label={t("delete.button")}
           style={{
             background: "none",
             border: "none",
-            cursor: del.isPending ? "not-allowed" : "pointer",
+            cursor: "pointer",
             color: "var(--text-muted)",
             display: "inline-flex",
             padding: 4,
           }}
         >
-          <Icon.Trash size={14} style={del.isPending ? { animation: "ddspin 1s linear infinite" } : undefined} />
+          <Icon.Trash size={14} />
         </button>
       </div>
       <div style={s.description}>{ag.description || t("card.noDescription")}</div>
@@ -78,6 +81,11 @@ export function AgentCard({
         </div>
       )}
     </div>
+    {/* Rendered outside the card so clicks in the dialog don't open the agent. */}
+    {confirming && (
+      <DeleteAgentDialog agent={ag} onClose={() => setConfirming(false)} onDeleted={onDeleted} />
+    )}
+    </>
   );
 }
 

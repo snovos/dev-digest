@@ -40,7 +40,7 @@ function renderEditor(skill: Skill = SKILL) {
 
 beforeEach(() => {
   updateAsync.mockReset().mockResolvedValue(SKILL);
-  publishAsync.mockReset().mockResolvedValue({ skill_id: "s1", version: 2, body: "", note: null, created_at: "" });
+  publishAsync.mockReset().mockResolvedValue({ skill_id: "s1", version: 2, body: "", description: null, note: null, created_at: "" });
 });
 afterEach(() => {
   cleanup();
