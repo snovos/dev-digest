@@ -8,7 +8,7 @@
     "rescan": "Re-scan",
     "scanning": "Scanning…",
     "runExtraction": "Run extraction",
-    "rescanConfirm": "Re-scan deletes every convention for this repo, including accepted and rejected ones. Continue?",
+    "rescanConfirm": "Re-scan deletes every convention for this repo, including the ones you accepted or rejected, and replaces them with the new scan's results. The skill you created from them is not changed.",
     "scanDone": "Saved {saved, plural, one {# convention} other {# conventions}}. Dropped {dropped} without proof.",
     "scanFailed": "Scan failed.",
     "loadError": "Could not load conventions.",
@@ -27,7 +27,9 @@
     },
     "deselectAll": "Deselect all",
     "acceptedCount": "{accepted} of {total} accepted",
-    "createSkill": "Create skill"
+    "createSkill": "Create skill",
+    "rescanConfirmTitle": "Re-scan this repo?",
+    "cancel": "Cancel"
   },
   "card": {
     "confidence": "Confidence",

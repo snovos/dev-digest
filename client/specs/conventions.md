@@ -64,8 +64,8 @@ Rejected conventions are kept as rejected and never go into a skill.
 6. The response reports: files sampled, candidates returned by the model, candidates dropped
    for missing proof, and candidates saved.
 7. Re-scan is a full reset: all of the repo's conventions (pending, accepted, rejected) are
-   deleted before the new ones are saved. The **Re-scan** button asks for confirmation when any
-   convention has been decided. The repo's conventions skill is not touched until the user
+   deleted before the new ones are saved. The **Re-scan** button asks for confirmation in an in-app
+   dialog (never a browser prompt) when any convention has been accepted or rejected. The repo's conventions skill is not touched until the user
    presses **Update skill**.
 
 ### Convention card (mock `conventions_01.png`)
@@ -119,7 +119,7 @@ Rejected conventions are kept as rejected and never go into a skill.
 6. Save creates the skill as published version 1 with source `extracted`, so it can be linked to
    an agent at once. If a skill with that name already exists, the dialog says so and Save
    publishes a new version of it instead (button: **Update skill**).
-7. After saving, a toast links to the skill in the Skills page. Linking to agents and use in
+7. After saving, the Skills page opens with the new skill selected in the split view. Linking to agents and use in
    reviews work as for any other skill.
 
 ## API (server)

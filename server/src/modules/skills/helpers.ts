@@ -1,5 +1,20 @@
 import type { Skill, SkillSource, SkillType, SkillVersion } from '@devdigest/shared';
-import type { ActiveSkillRow, SkillRow, SkillVersionRow } from './repository.js';
+import type { ActiveSkillRow, PublishedVersion, SkillRow, SkillVersionRow } from './repository.js';
+
+/**
+ * True when the draft differs from the published version and can be published:
+ * body changed, or description changed (versions published before descriptions
+ * were versioned have `description: null`, so only the body counts for them).
+ * No published version at all also counts as a draft.
+ */
+export function hasDraftChanges(
+  row: Pick<SkillRow, 'body' | 'description'>,
+  published: PublishedVersion | undefined,
+): boolean {
+  if (!published) return true;
+  if (published.body !== row.body) return true;
+  return published.description !== null && published.description !== row.description;
+}
 
 /**
  * Pure helpers for the skills module: row ⇄ DTO mapping and the prompt block
@@ -8,7 +23,7 @@ import type { ActiveSkillRow, SkillRow, SkillVersionRow } from './repository.js'
 
 export function toSkillDto(
   row: SkillRow,
-  extras: { publishedBody: string | undefined; agentCount: number },
+  extras: { published: PublishedVersion | undefined; agentCount: number },
 ): Skill {
   return {
     id: row.id,
@@ -19,8 +34,7 @@ export function toSkillDto(
     body: row.body,
     enabled: row.enabled,
     version: row.version,
-    // No published row yet would also count as "has a draft to publish".
-    has_draft: extras.publishedBody === undefined || extras.publishedBody !== row.body,
+    has_draft: hasDraftChanges(row, extras.published),
     agent_count: extras.agentCount,
     evidence_files: row.evidenceFiles ?? null,
   };
@@ -31,6 +45,7 @@ export function toSkillVersionDto(row: SkillVersionRow): SkillVersion {
     skill_id: row.skillId,
     version: row.version,
     body: row.body,
+    description: row.description ?? null,
     note: row.note ?? null,
     created_at: row.createdAt.toISOString(),
   };

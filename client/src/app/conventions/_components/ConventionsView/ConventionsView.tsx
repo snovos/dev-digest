@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api";
 import { useToast } from "@/lib/toast";
 import { ConventionCard } from "../ConventionCard/ConventionCard";
 import { CreateSkillFromConventionsDialog } from "../CreateSkillFromConventionsDialog/CreateSkillFromConventionsDialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog/ConfirmDialog";
 
 /** Conventions page body: header + scan, toolbar, convention cards, create-skill dialog. */
 export function ConventionsView() {
@@ -27,6 +28,7 @@ export function ConventionsView() {
   const update = useUpdateConvention(repoId);
   const deselect = useDeselectAllConventions(repoId);
   const [creating, setCreating] = React.useState(false);
+  const [confirmingRescan, setConfirmingRescan] = React.useState(false);
 
   if (!repoId || !activeRepo) {
     return (
@@ -40,14 +42,19 @@ export function ConventionsView() {
   const decided = (data?.conventions ?? []).some((c) => c.status !== "pending");
   const scanned = data?.last_scan_at != null;
 
-  const runScan = async () => {
-    if (decided && !window.confirm(t("page.rescanConfirm"))) return;
+  const doScan = async () => {
     try {
       const res = await scan.mutateAsync();
       toast.success(t("page.scanDone", { saved: res.saved, dropped: res.dropped }));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("page.scanFailed"));
     }
+  };
+
+  // A re-scan deletes every convention; ask first when any has been accepted or rejected.
+  const runScan = () => {
+    if (decided) setConfirmingRescan(true);
+    else void doScan();
   };
 
   const setStatus = (id: string, status: ConventionStatus) =>
@@ -155,6 +162,20 @@ export function ConventionsView() {
 
       {creating && (
         <CreateSkillFromConventionsDialog repoId={repoId} repoName={activeRepo.name} onClose={() => setCreating(false)} />
+      )}
+      {confirmingRescan && (
+        <ConfirmDialog
+          title={t("page.rescanConfirmTitle")}
+          body={t("page.rescanConfirm")}
+          confirmLabel={t("page.rescan")}
+          cancelLabel={t("page.cancel")}
+          icon="RefreshCw"
+          onClose={() => setConfirmingRescan(false)}
+          onConfirm={() => {
+            setConfirmingRescan(false);
+            void doScan();
+          }}
+        />
       )}
     </div>
   );

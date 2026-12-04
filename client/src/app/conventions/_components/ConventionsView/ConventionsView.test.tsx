@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ConventionCandidate, ConventionList } from "@devdigest/shared";
 import messages from "../../../../../messages/en/conventions.json";
@@ -97,7 +97,7 @@ describe("ConventionsView", () => {
     expect(screen.getByRole("button", { name: "Deselect all" })).toBeDisabled();
   });
 
-  it("asks before a re-scan wipes decided conventions", () => {
+  it("asks in a dialog (not window.confirm) before a re-scan wipes decided conventions", async () => {
     listData = {
       conventions: [conv("alpha", "accepted")],
       sampled_files: 12,
@@ -105,11 +105,32 @@ describe("ConventionsView", () => {
       accepted: 1,
       total: 1,
     };
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const confirm = vi.spyOn(window, "confirm");
     renderView();
     fireEvent.click(screen.getByRole("button", { name: "Re-scan" }));
-    expect(confirm).toHaveBeenCalled();
+    expect(screen.getByText("Re-scan this repo?")).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(scanAsync).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Re-scan" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Re-scan" }));
+    await waitFor(() => expect(scanAsync).toHaveBeenCalled());
     confirm.mockRestore();
+  });
+
+  it("re-scans without asking when nothing has been decided", async () => {
+    listData = {
+      conventions: [conv("alpha", "pending")],
+      sampled_files: 12,
+      last_scan_at: new Date().toISOString(),
+      accepted: 0,
+      total: 1,
+    };
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Re-scan" }));
+    expect(screen.queryByText("Re-scan this repo?")).not.toBeInTheDocument();
+    await waitFor(() => expect(scanAsync).toHaveBeenCalled());
   });
 });

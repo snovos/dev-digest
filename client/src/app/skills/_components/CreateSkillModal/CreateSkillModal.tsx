@@ -39,7 +39,7 @@ export function CreateSkillModal({ onClose }: { onClose: () => void }) {
       const skill = await create.mutateAsync({ name: cleanName, description: description.trim(), type, body });
       toast.success(t("create.created", { name: skill.name }));
       onClose();
-      router.push(`/skills/${skill.id}`);
+      router.push(`/skills?skill=${skill.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.code === "conflict") setNameError(t("errors.conflict"));
       else setFormError(err instanceof ApiError ? err.message : t("errors.generic"));

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { deflateRawSync } from 'node:zlib';
 import { parseSkillMarkdown, slugify, MAX_SKILL_BODY_BYTES } from '../src/modules/skills/markdown.js';
 import { readZip, ZipError, MAX_ZIP_BYTES } from '../src/modules/skills/zip.js';
-import { buildSkillBlocks, formatSkillBlock, isUniqueViolation, toSkillDto } from '../src/modules/skills/helpers.js';
+import { buildSkillBlocks, formatSkillBlock, hasDraftChanges, isUniqueViolation, toSkillDto } from '../src/modules/skills/helpers.js';
 import type { SkillRow } from '../src/modules/skills/repository.js';
 
 /** Build a minimal zip (no CRC check needed by our reader). */
@@ -146,12 +146,21 @@ describe('toSkillDto', () => {
   } as unknown as SkillRow;
 
   it('flags a draft when the body differs from the published body', () => {
-    expect(toSkillDto(row, { publishedBody: 'published', agentCount: 2 }).has_draft).toBe(true);
-    expect(toSkillDto(row, { publishedBody: 'draft', agentCount: 0 }).has_draft).toBe(false);
+    expect(toSkillDto(row, { published: { body: 'published', description: 'd' }, agentCount: 2 }).has_draft).toBe(true);
+    expect(toSkillDto(row, { published: { body: 'draft', description: 'd' }, agentCount: 0 }).has_draft).toBe(false);
   });
 
   it('counts a missing published row as a draft to publish', () => {
-    expect(toSkillDto(row, { publishedBody: undefined, agentCount: 0 }).has_draft).toBe(true);
+    expect(toSkillDto(row, { published: undefined, agentCount: 0 }).has_draft).toBe(true);
+  });
+
+  it('flags a draft when only the description changed', () => {
+    expect(hasDraftChanges({ body: 'b', description: 'new' }, { body: 'b', description: 'old' })).toBe(true);
+    expect(hasDraftChanges({ body: 'b', description: 'same' }, { body: 'b', description: 'same' })).toBe(false);
+  });
+
+  it('ignores the description for versions published before it was versioned', () => {
+    expect(hasDraftChanges({ body: 'b', description: 'anything' }, { body: 'b', description: null })).toBe(false);
   });
 });
 

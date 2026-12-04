@@ -7,7 +7,9 @@
 Show at a glance what each agent is configured to use and how it has performed.
 
 ## Behavior
-1. Header: icon tile, agent name, enable toggle, and a delete button.
+1. Header: icon tile, agent name, enable toggle, and a delete button. Delete opens a confirm
+   dialog (same pattern as deleting a skill), never a browser `confirm`. Deleting the agent open
+   in the editor returns to the agents list.
 2. Description, one line.
 3. Meta row: the model chip and a `N skills` badge with the linked-skill count.
    - Each model has its own colour. Known models keep a fixed colour; any other model gets a

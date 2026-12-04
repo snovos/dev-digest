@@ -29,8 +29,8 @@ const SKILL: Skill = {
 };
 
 const VERSIONS: SkillVersion[] = [
-  { skill_id: "s1", version: 2, body: "line one\nline two changed", note: "Tightened", created_at: "2026-02-01T00:00:00Z" },
-  { skill_id: "s1", version: 1, body: "line one\nline two", note: null, created_at: "2026-01-01T00:00:00Z" },
+  { skill_id: "s1", version: 2, body: "line one\nline two changed", description: null, note: "Tightened", created_at: "2026-02-01T00:00:00Z" },
+  { skill_id: "s1", version: 1, body: "line one\nline two", description: null, note: null, created_at: "2026-01-01T00:00:00Z" },
 ];
 
 function renderVersions(skill: Skill = SKILL) {
@@ -62,9 +62,9 @@ describe("SkillVersions", () => {
 
   it("shows the line changes of an older version against the one before it", () => {
     versionsData = [
-      { skill_id: "s1", version: 3, body: "line one\nline two changed", note: "Current", created_at: "2026-03-01T00:00:00Z" },
-      { skill_id: "s1", version: 2, body: "line one\nline two changed", note: "Tightened", created_at: "2026-02-01T00:00:00Z" },
-      { skill_id: "s1", version: 1, body: "line one\nline two", note: null, created_at: "2026-01-01T00:00:00Z" },
+      { skill_id: "s1", version: 3, body: "line one\nline two changed", description: null, note: "Current", created_at: "2026-03-01T00:00:00Z" },
+      { skill_id: "s1", version: 2, body: "line one\nline two changed", description: null, note: "Tightened", created_at: "2026-02-01T00:00:00Z" },
+      { skill_id: "s1", version: 1, body: "line one\nline two", description: null, note: null, created_at: "2026-01-01T00:00:00Z" },
     ];
     renderVersions({ ...SKILL, version: 3 });
     const v2 = screen.getByTestId("version-2");
@@ -76,6 +76,17 @@ describe("SkillVersions", () => {
     expect(diff).toHaveTextContent("line one");
   });
 
+  it("shows a description change in the diff", () => {
+    versionsData = [
+      { skill_id: "s1", version: 3, body: "same", description: "New text", note: "Current", created_at: "2026-03-01T00:00:00Z" },
+      { skill_id: "s1", version: 2, body: "same", description: "New text", note: "Tightened", created_at: "2026-02-01T00:00:00Z" },
+      { skill_id: "s1", version: 1, body: "same", description: "Old text", note: null, created_at: "2026-01-01T00:00:00Z" },
+    ];
+    renderVersions({ ...SKILL, version: 3 });
+    fireEvent.click(within(screen.getByTestId("version-2")).getByRole("button", { name: "Diff" }));
+    expect(screen.getByTestId("description-diff")).toHaveTextContent("Old text → New text");
+  });
+
   it("explains that the first version has nothing to compare against", () => {
     renderVersions();
     const v1 = screen.getByTestId("version-1");
@@ -85,9 +96,9 @@ describe("SkillVersions", () => {
 
   it("toggles the diff button between Diff and Hide", () => {
     versionsData = [
-      { skill_id: "s1", version: 3, body: "line one\nline two changed", note: "Current", created_at: "2026-03-01T00:00:00Z" },
-      { skill_id: "s1", version: 2, body: "line one\nline two changed", note: "Tightened", created_at: "2026-02-01T00:00:00Z" },
-      { skill_id: "s1", version: 1, body: "line one\nline two", note: null, created_at: "2026-01-01T00:00:00Z" },
+      { skill_id: "s1", version: 3, body: "line one\nline two changed", description: null, note: "Current", created_at: "2026-03-01T00:00:00Z" },
+      { skill_id: "s1", version: 2, body: "line one\nline two changed", description: null, note: "Tightened", created_at: "2026-02-01T00:00:00Z" },
+      { skill_id: "s1", version: 1, body: "line one\nline two", description: null, note: null, created_at: "2026-01-01T00:00:00Z" },
     ];
     renderVersions({ ...SKILL, version: 3 });
     const v2 = screen.getByTestId("version-2");

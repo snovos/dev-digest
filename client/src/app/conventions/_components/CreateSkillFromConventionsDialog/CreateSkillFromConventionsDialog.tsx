@@ -56,7 +56,7 @@ export function CreateSkillFromConventionsDialog({
       const skill = await save.mutateAsync({ ...form, name: form.name.trim(), description: form.description.trim() });
       toast.success(t("dialog.saved", { name: skill.name, version: skill.version }));
       onClose();
-      router.push("/skills");
+      router.push(`/skills?skill=${skill.id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("dialog.saveError"));
     }

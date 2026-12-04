@@ -53,7 +53,7 @@ describe("CreateSkillModal", () => {
     fill("pr-quality-rubric", "Rubric", "# PR Quality");
     fireEvent.click(screen.getByRole("button", { name: "Create skill" }));
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/skills/s9"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/skills?skill=s9"));
     expect(createAsync).toHaveBeenCalledWith({
       name: "pr-quality-rubric",
       description: "Rubric",

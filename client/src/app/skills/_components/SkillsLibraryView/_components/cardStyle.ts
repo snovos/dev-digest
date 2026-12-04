@@ -11,7 +11,8 @@ const TONES: Record<SkillType, Tone> = {
   rubric: { fg: "var(--accent-text)", bg: "var(--accent-bg)" },
   convention: { fg: "var(--ok)", bg: "var(--ok-bg)" },
   security: { fg: "var(--crit)", bg: "var(--crit-bg)" },
-  custom: { fg: "var(--text-secondary)", bg: "var(--bg-hover)" },
+  // Purple: distinct from the amber "draft" badge and the other three types.
+  custom: { fg: "#a78bfa", bg: "rgba(139, 92, 246, 0.14)" },
 };
 
 export function toneFor(type: SkillType): Tone {

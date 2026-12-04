@@ -13,7 +13,7 @@ import type {
   UpdateSkillInput,
 } from '@devdigest/shared';
 import { SkillsRepository, type SkillRow } from './repository.js';
-import { buildSkillBlocks, isUniqueViolation, toSkillDto, toSkillVersionDto } from './helpers.js';
+import { buildSkillBlocks, hasDraftChanges, isUniqueViolation, toSkillDto, toSkillVersionDto } from './helpers.js';
 import { MAX_ZIP_BYTES, ZipError, readZip } from './zip.js';
 import { parseSkillMarkdown } from './markdown.js';
 
@@ -100,8 +100,8 @@ export class SkillsService {
       body: input.body,
     });
     if (!updated) throw new ConflictError('Skill disappeared while saving.');
-    const published = (await this.repo.publishedBodies([existing.id])).get(existing.id);
-    if (published !== updated.body) await this.repo.publish(updated, 'Updated from conventions');
+    const published = (await this.repo.publishedVersions([existing.id])).get(existing.id);
+    if (hasDraftChanges(updated, published)) await this.repo.publish(updated, 'Updated from conventions');
     const fresh = await this.repo.getById(workspaceId, existing.id);
     return this.toDto(fresh ?? updated);
   }
@@ -123,8 +123,8 @@ export class SkillsService {
   async publish(workspaceId: string, id: string, note?: string): Promise<SkillVersion | undefined> {
     const row = await this.repo.getById(workspaceId, id);
     if (!row) return undefined;
-    const published = (await this.repo.publishedBodies([id])).get(id);
-    if (published === row.body) {
+    const published = (await this.repo.publishedVersions([id])).get(id);
+    if (!hasDraftChanges(row, published)) {
       throw new ConflictError('Nothing to publish: the draft matches the latest version.');
     }
     const version = await this.repo.publish(row, note?.trim() ? note.trim() : null);
@@ -153,7 +153,10 @@ export class SkillsService {
   async restore(workspaceId: string, id: string, version: number): Promise<Skill | undefined> {
     const v = await this.getVersion(workspaceId, id, version);
     if (!v) return undefined;
-    const row = await this.repo.update(workspaceId, id, { body: v.body });
+    const row = await this.repo.update(workspaceId, id, {
+      body: v.body,
+      ...(v.description !== null ? { description: v.description } : {}),
+    });
     if (!row) return undefined;
     await this.repo.publish(row, `Restored from v${version}`);
     return this.get(workspaceId, id);
@@ -306,12 +309,12 @@ export class SkillsService {
   private async toDtos(rows: SkillRow[]): Promise<Skill[]> {
     const ids = rows.map((r) => r.id);
     const [published, counts] = await Promise.all([
-      this.repo.publishedBodies(ids),
+      this.repo.publishedVersions(ids),
       this.repo.agentCounts(ids),
     ]);
     return rows.map((row) =>
       toSkillDto(row, {
-        publishedBody: published.get(row.id),
+        published: published.get(row.id),
         agentCount: counts.get(row.id) ?? 0,
       }),
     );

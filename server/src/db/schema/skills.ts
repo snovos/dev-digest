@@ -40,6 +40,8 @@ export const skillVersions = pgTable(
       .references(() => skills.id, { onDelete: 'cascade' }),
     version: integer('version').notNull(),
     body: text('body').notNull(),
+    // Description at publish time; null for versions published before it was versioned.
+    description: text('description'),
     // Optional change note entered at publish time.
     note: text('note'),
     createdAt: now(),

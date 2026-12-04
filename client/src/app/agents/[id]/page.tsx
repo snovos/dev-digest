@@ -87,6 +87,7 @@ export default function AgentEditorPage() {
                 ag={a}
                 active={a.id === id}
                 usage={(usage.data ?? []).find((u) => u.id === a.id)}
+                onDeleted={a.id === id ? () => router.push("/agents") : undefined}
                 onClick={() => router.push(`/agents/${a.id}?tab=${tab}`)}
                 onToggle={(enabled) => update.mutate({ id: a.id, patch: { enabled } })}
               />

@@ -26,7 +26,11 @@ vi.mock("@/lib/hooks/skills", () => ({
   useParseSkillImport: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCommitSkillImport: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+let searchParams = new URLSearchParams();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => searchParams,
+}));
 
 import { SkillsLibraryView } from "./SkillsLibraryView";
 
@@ -57,6 +61,7 @@ function renderView() {
 }
 
 beforeEach(() => {
+  searchParams = new URLSearchParams();
   updateMutate.mockReset();
   deleteAsync.mockReset().mockResolvedValue({ ok: true });
   usageData = [];
@@ -95,11 +100,19 @@ describe("SkillsLibraryView", () => {
     expect(screen.getByText("Configuration")).toBeInTheDocument();
   });
 
+  it("opens the skill named in ?skill= in the split view (e.g. right after creating it)", () => {
+    skillsData = [skill("s1", "pr-quality-rubric"), skill("s2", "new-skill")];
+    searchParams = new URLSearchParams("skill=s2");
+    renderView();
+    expect(screen.queryByText("Select a skill")).not.toBeInTheDocument();
+    expect(screen.getByText("new-skill", { selector: "h1" })).toBeInTheDocument();
+  });
+
   it("previews the published version, not the draft", () => {
     skillsData = [skill("s1", "pr-quality-rubric", { has_draft: true, body: "unpublished draft" })];
     versionsData = [
-      { skill_id: "s1", version: 1, body: "old text", note: null, created_at: "2026-01-01T00:00:00Z" },
-      { skill_id: "s1", version: 2, body: "published text", note: "v2", created_at: "2026-02-01T00:00:00Z" },
+      { skill_id: "s1", version: 1, body: "old text", description: null, note: null, created_at: "2026-01-01T00:00:00Z" },
+      { skill_id: "s1", version: 2, body: "published text", description: null, note: "v2", created_at: "2026-02-01T00:00:00Z" },
     ];
     renderView();
     fireEvent.click(screen.getByText("pr-quality-rubric").closest("[role='button']")!);
@@ -156,8 +169,8 @@ describe("skills helpers", () => {
 
   it("picks the body of the latest published version", () => {
     const versions = [
-      { skill_id: "s", version: 1, body: "one", note: null, created_at: "" },
-      { skill_id: "s", version: 2, body: "two", note: null, created_at: "" },
+      { skill_id: "s", version: 1, body: "one", description: null, note: null, created_at: "" },
+      { skill_id: "s", version: 2, body: "two", description: null, note: null, created_at: "" },
     ];
     expect(publishedBodyOf({ version: 2 }, versions)).toBe("two");
     expect(publishedBodyOf({ version: 3 }, versions)).toBeUndefined();

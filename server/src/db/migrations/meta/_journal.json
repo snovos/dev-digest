@@ -85,6 +85,13 @@
       "when": 1796101801611,
       "tag": "0011_motionless_lord_hawal",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796105117821,
+      "tag": "0012_petite_roulette",
+      "breakpoints": true
     }
   ]
 }
