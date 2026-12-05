@@ -122,5 +122,34 @@
     "noFindings": "No findings",
     "popoverLabel": "Findings for this pull request",
     "loading": "Loading findings…"
+  },
+  "intent": {
+    "title": "Intent",
+    "loading": "Loading intent",
+    "loadError": "Couldn't load the intent.",
+    "emptyTitle": "No intent detected yet.",
+    "emptyHint": "It is detected automatically before the next review, or you can detect it now.",
+    "detect": "Detect intent",
+    "redetect": "Re-detect",
+    "stale": "Stale",
+    "staleHint": "The PR changed since this intent was detected",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "nothingListed": "Nothing listed",
+    "derivedFrom": "Derived from",
+    "detectedMeta": "Detected {when} · {model}",
+    "detectFailed": "Detection failed: {message}",
+    "source": {
+      "description": "Description",
+      "linked_issue": "Linked issue",
+      "ticket_ref": "Ticket ref",
+      "linked_doc": "Linked doc",
+      "commits": "Commits",
+      "title": "Title",
+      "diff_structure": "Diff structure",
+      "fallback": "Diff-only fallback"
+    },
+    "quotedSummary": "“{summary}”",
+    "unknownModel": "unknown model"
   }
 }

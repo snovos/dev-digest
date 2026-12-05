@@ -41,6 +41,9 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 - **Icon names must exist in the kit map** — `"Save"` and `"Trash2"` are not in `src/vendor/ui/icons.tsx` → TS2322 at `SkillEditor.tsx`; use names from the `Icon` object (`Sparkles`, `Trash`) [2026-11-25]
   Verified: `npx tsc --noEmit` error then clean
   Confidence: high
+- **`@testing-library/user-event` is not installed in `client/`** — importing it fails with `Failed to resolve import "@testing-library/user-event"` → use `fireEvent` from `@testing-library/react`, as the existing component tests do (`IntentCard.test.tsx`) [2026-12-05]
+  Verified: failing run, then `pnpm exec vitest run IntentCard` 4 passed
+  Confidence: high
 
 ## Recurring errors and fixes
 

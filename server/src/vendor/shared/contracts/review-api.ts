@@ -60,6 +60,39 @@ export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
 export const PrIntentRecord = Intent.extend({ pr_id: z.string() });
 export type PrIntentRecord = z.infer<typeof PrIntentRecord>;
 
+/** Where a detected intent came from (UI shows one chip per source). */
+export const IntentSource = z.enum([
+  'description',
+  'linked_issue',
+  'ticket_ref',
+  'linked_doc',
+  'commits',
+  'title',
+  'diff_structure',
+]);
+export type IntentSource = z.infer<typeof IntentSource>;
+
+/** The stored intent for a PR plus how and when it was detected. */
+export const PrIntentView = Intent.extend({
+  sources: z.array(IntentSource),
+  fallback: z.boolean(),
+  provider: z.string().nullable(),
+  model: z.string().nullable(),
+  head_sha: z.string().nullable(),
+  tokens_in: z.number().int().nullable(),
+  tokens_out: z.number().int().nullable(),
+  detected_at: z.string(),
+});
+export type PrIntentView = z.infer<typeof PrIntentView>;
+
+/** Response of `GET /pulls/:id/intent` and `POST /pulls/:id/intent/detect`. */
+export const PrIntentResponse = z.object({
+  intent: PrIntentView.nullable(),
+  /** True when the PR head commit differs from the one the intent was detected at. */
+  stale: z.boolean(),
+});
+export type PrIntentResponse = z.infer<typeof PrIntentResponse>;
+
 /** Smart-diff response for a PR (the SmartDiff). */
 export const SmartDiffResponse = SmartDiff;
 export type SmartDiffResponse = z.infer<typeof SmartDiffResponse>;

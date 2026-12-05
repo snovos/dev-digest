@@ -1,5 +1,6 @@
 import type {
   Finding,
+  Intent,
   LLMProvider,
   PromptAssembly,
   Review,
@@ -9,6 +10,7 @@ import type {
 import { Review as ReviewSchema } from '@devdigest/shared';
 import { assemblePrompt } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
+import { applyScopeFilter } from '../scope.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
 /**
@@ -71,6 +73,13 @@ export interface ReviewInput {
   /** PR author's description/body (untrusted; truncated + delimiter-wrapped in
       the prompt). Empty/undefined → section omitted. */
   prDescription?: string;
+  /**
+   * The PR's detected intent (untrusted). When present the prompt gets a
+   * `## PR intent` section and out-of-scope findings are filtered AFTER
+   * grounding (one serious out-of-scope signal is kept). Undefined → no
+   * section, no scope filtering.
+   */
+  intent?: Intent;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
   /** Override the structured-output retry budget. */
@@ -99,6 +108,8 @@ export interface ReviewOutcome {
   grounding: string;
   /** Findings dropped by grounding, with reasons (for logs / "never go silent"). */
   dropped: { finding: Finding; reason: string }[];
+  /** Scope-filter result (null when the review ran without an intent). */
+  scope: { dropped: number; signalKept: boolean } | null;
   /** Which path ran. */
   mode: ReviewMode;
   /** Prompt assembly (for the run trace). Single-pass: the one call; map-reduce: the whole-diff assembly. */
@@ -135,6 +146,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
+    intent: input.intent,
     task: input.task,
   };
 
@@ -201,13 +213,26 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   }
   emit('result', `Citation grounding: ${grounding}`);
 
-  // Score is derived from the findings that SURVIVED grounding (not the model's
-  // self-reported number, and not the pre-grounding set) so the score, the
+  // Scope filter runs on the GROUNDED findings only, so a finding that cites a
+  // line not in the diff can never become the out-of-scope signal.
+  const hasIntent = !!input.intent;
+  const scope = applyScopeFilter(ground.kept, hasIntent);
+  if (hasIntent) {
+    emit(
+      'info',
+      `Scope filter: dropped ${scope.dropped.length} out-of-scope finding(s)` +
+        (scope.signal ? `; kept 1 serious out-of-scope signal "${scope.signal.title}"` : ''),
+    );
+  }
+
+  // Score is derived from the findings finally KEPT (after grounding, then the
+  // scope filter) — never the model's self-reported number — so the score, the
   // findings list, and the deterministic event always agree.
   return {
-    review: { ...merged, findings: ground.kept, score: scoreFromFindings(ground.kept) },
+    review: { ...merged, findings: scope.kept, score: scoreFromFindings(scope.kept) },
     grounding,
     dropped: ground.dropped,
+    scope: hasIntent ? { dropped: scope.dropped.length, signalKept: scope.signal != null } : null,
     mode,
     assembly,
     chunks: chunks.map((c) => ({ label: c.label })),

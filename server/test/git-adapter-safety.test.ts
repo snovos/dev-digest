@@ -94,3 +94,53 @@ describe('SimpleGitClient.clone', () => {
     await expect(access(sentinel)).resolves.toBeUndefined();
   });
 });
+
+describe('SimpleGitClient.readFileAt', () => {
+  const repo = { owner: 'acme', name: 'readat' };
+  let headSha: string;
+
+  beforeAll(async () => {
+    const dest = join(cloneDir, repo.owner, repo.name);
+    await mkdir(join(cloneDir, repo.owner), { recursive: true });
+    run(work, 'clone', '-q', upstream, dest);
+    run(dest, 'config', 'user.email', 't@example.com');
+    run(dest, 'config', 'user.name', 't');
+    // A commit on a branch that is NOT checked out: its files exist only at the ref.
+    run(dest, 'checkout', '-q', '-b', 'pr-head');
+    await mkdir(join(dest, 'specs'), { recursive: true });
+    await writeFile(join(dest, 'specs', 'new.md'), 'ADDED IN PR\n');
+    await writeFile(join(dest, 'README.md'), 'changed in pr\n');
+    run(dest, 'add', '.');
+    run(dest, 'commit', '-q', '-m', 'pr');
+    headSha = run(dest, 'rev-parse', 'HEAD');
+    run(dest, 'branch', '-q', 'pr-7');
+    run(dest, 'checkout', '-q', 'main');
+  });
+
+  it('reads a file added at the ref, and the ref version of a changed file', async () => {
+    const client = new SimpleGitClient(cloneDir);
+    expect(await client.readFileAt(repo, headSha, 'specs/new.md')).toBe('ADDED IN PR\n');
+    expect(await client.readFileAt(repo, 'pr-7', 'README.md')).toBe('changed in pr\n');
+    // The working tree is still at base.
+    expect(await client.readFile(repo, 'README.md')).toBe('hello\n');
+  });
+
+  it('rejects a file missing at the ref', async () => {
+    const client = new SimpleGitClient(cloneDir);
+    await expect(client.readFileAt(repo, headSha, 'specs/missing.md')).rejects.toThrow();
+  });
+
+  const SHA = 'a'.repeat(40);
+  it.each([
+    ['--output=/tmp/x', 'README.md'],
+    ['HEAD', 'README.md'],
+    ['main:README.md', 'README.md'],
+    [SHA, '../etc/passwd'],
+    [SHA, '/etc/passwd'],
+    [SHA, 'a\\b.md'],
+    [SHA, 'a\0b.md'],
+  ])('rejects ref %s with path %s before running git', async (ref, path) => {
+    const client = new SimpleGitClient(cloneDir);
+    await expect(client.readFileAt(repo, ref, path)).rejects.toThrow(/Unsafe/);
+  });
+});
