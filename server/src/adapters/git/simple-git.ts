@@ -87,6 +87,19 @@ function gitAt(baseDir: string): SimpleGit {
   return simpleGit({ baseDir, allowEnvironment: ALLOWED_GIT_ENV, allowConfig: ALLOWED_GIT_CONFIG });
 }
 
+/** Largest file `readFileAt` returns; bigger blobs are rejected unread. */
+const READ_AT_MAX_BYTES = 1_000_000;
+
+/** A commit SHA (abbreviated or full) or a `pr-<n>` ref from `fetchPullHead`. */
+const SAFE_REF = /^(?:[0-9a-f]{7,64}|pr-[0-9]{1,10})$/i;
+
+/** Repo-relative path: no absolute/home/drive path, no `..` segment, no `\\` or NUL. */
+function isSafeRelativePath(path: string): boolean {
+  if (!path || path.includes('\0') || path.includes('\\')) return false;
+  if (path.startsWith('/') || path.startsWith('~') || /^[a-z]:/i.test(path)) return false;
+  return !path.split('/').some((seg) => seg === '..');
+}
+
 function isPlainSegment(s: string): boolean {
   return (
     s.length > 0 && s !== '.' && s !== '..' && !s.includes('/') && !s.includes('\\') && !s.includes('\0')
@@ -273,6 +286,22 @@ export class SimpleGitClient implements GitClient {
       throw new Error(`Path escapes the repository checkout: ${path}`);
     }
     return readFile(target, 'utf8');
+  }
+
+  async readFileAt(repo: RepoRef, ref: string, path: string): Promise<string> {
+    // The object spec is built from a validated ref and path and passed as ONE
+    // argv entry (no shell), so neither can become a flag or a second argument.
+    if (!SAFE_REF.test(ref)) throw new Error('Unsafe git ref');
+    if (!isSafeRelativePath(path)) throw new Error('Unsafe repository path');
+    const spec = `${ref}:${path}`;
+    const g = this.git(repo);
+    // `cat-file` (not `show`) so a tree or a missing object fails instead of
+    // returning a directory listing; size is checked before the blob is read.
+    const size = Number((await g.raw(['cat-file', '-s', spec])).trim());
+    if (!Number.isFinite(size) || size > READ_AT_MAX_BYTES) {
+      throw new Error(`File at ref is larger than ${READ_AT_MAX_BYTES} bytes`);
+    }
+    return g.raw(['cat-file', 'blob', spec]);
   }
 }
 

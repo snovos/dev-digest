@@ -224,6 +224,13 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /**
+   * Read a file's content at a commit or ref (the `<ref>:<path>` object), not
+   * from the working tree. `ref` is a commit SHA or a `pr-<n>` ref created by
+   * `fetchPullHead`; `path` is repo-relative (no absolute path, `..`, `\\` or NUL).
+   * Rejects when the ref or path is invalid, or the file does not exist at `ref`.
+   */
+  readFileAt(repo: RepoRef, ref: string, path: string): Promise<string>;
   clonePathFor(repo: RepoRef): string;
 }
 

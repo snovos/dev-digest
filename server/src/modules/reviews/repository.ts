@@ -1,6 +1,6 @@
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { Finding, Intent, RunSummary, RunTrace } from '@devdigest/shared';
+import type { Finding, PrMeta, RunSummary, RunTrace } from '@devdigest/shared';
 
 /**
  * A2 — review data-access. The ONLY layer touching the DB for the review
@@ -21,8 +21,10 @@ export type ReviewRow = typeof t.reviews.$inferSelect;
 import * as reviewRepo from './repository/review.repo.js';
 import * as runRepo from './repository/run.repo.js';
 import * as pullRepo from './repository/pull.repo.js';
+import type { IntentRepository, StoredIntent, StoredIntentInput } from './intent-service.js';
+export type { StoredIntent, StoredIntentInput };
 
-export class ReviewRepository {
+export class ReviewRepository implements IntentRepository {
   constructor(private db: Db) {}
 
   // ---- PR lookup (workspace-scoped) --------------------------------------
@@ -33,6 +35,11 @@ export class ReviewRepository {
 
   getRepo(repoId: string): Promise<typeof t.repos.$inferSelect | undefined> {
     return pullRepo.getRepo(this.db, repoId);
+  }
+
+  /** Upsert PRs from a GitHub list sync; returns the newly inserted ids. */
+  upsertListedPulls(workspaceId: string, repoId: string, pulls: PrMeta[]): Promise<{ insertedIds: string[] }> {
+    return pullRepo.upsertListedPulls(this.db, workspaceId, repoId, pulls);
   }
 
   getPrFiles(prId: string): Promise<(typeof t.prFiles.$inferSelect)[]> {
@@ -127,12 +134,16 @@ export class ReviewRepository {
 
   // ---- intent -------------------------------------------------------------
 
-  upsertIntent(prId: string, intent: Intent): Promise<void> {
-    return pullRepo.upsertIntent(this.db, prId, intent);
+  upsertIntent(prId: string, data: StoredIntentInput): Promise<StoredIntent> {
+    return pullRepo.upsertIntent(this.db, prId, data);
   }
 
-  getIntent(prId: string): Promise<Intent | undefined> {
+  getIntent(prId: string): Promise<StoredIntent | undefined> {
     return pullRepo.getIntent(this.db, prId);
+  }
+
+  getPrCommits(prId: string): Promise<{ message: string }[]> {
+    return pullRepo.getPrCommits(this.db, prId);
   }
 
   // ---- observability: agent_runs + run_traces ----------------------------

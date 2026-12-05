@@ -1,0 +1,65 @@
+import type { CSSProperties } from "react";
+
+/** Co-located styles for IntentCard. */
+export const s = {
+  wrap: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 14,
+    padding: 18,
+    borderRadius: 10,
+    border: "1px solid var(--border)",
+    background: "var(--bg-elevated)",
+  } satisfies CSSProperties,
+  header: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap",
+  } satisfies CSSProperties,
+  title: {
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: "0.07em",
+    textTransform: "uppercase",
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  hint: { fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  action: { marginLeft: "auto" } satisfies CSSProperties,
+  summary: {
+    margin: 0,
+    fontSize: 15,
+    lineHeight: 1.55,
+    fontStyle: "italic",
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  columns: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+    gap: 18,
+  } satisfies CSSProperties,
+  colTitle: (color: string): CSSProperties => ({
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    fontSize: 13,
+    fontWeight: 600,
+    color,
+    marginBottom: 6,
+  }),
+  list: { margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 } satisfies CSSProperties,
+  item: (color: string): CSSProperties => ({ fontSize: 13.5, color, lineHeight: 1.5 }),
+  nothing: { fontSize: 13, color: "var(--text-muted)" } satisfies CSSProperties,
+  footer: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+    borderTop: "1px solid var(--border)",
+    paddingTop: 12,
+  } satisfies CSSProperties,
+  meta: { fontSize: 12.5, color: "var(--text-muted)", marginLeft: "auto" } satisfies CSSProperties,
+  empty: { display: "flex", flexDirection: "column", gap: 6 } satisfies CSSProperties,
+  emptyTitle: { fontSize: 14, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  error: { fontSize: 13, color: "var(--crit)" } satisfies CSSProperties,
+} as const;

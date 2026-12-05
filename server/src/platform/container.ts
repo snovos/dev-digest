@@ -25,6 +25,9 @@ import { PriceBook } from './price-book.js';
 import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
+import { IntentService } from '../modules/reviews/intent-service.js';
+import { loadDiff } from '../modules/reviews/diff-loader.js';
+import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -72,6 +75,7 @@ export class Container {
   // `container.agentsRepo` instead of reaching into another module's folder.
   private _agentsRepo?: AgentsRepository;
   private _reviewRepo?: ReviewRepository;
+  private _intentService?: IntentService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -100,6 +104,26 @@ export class Container {
 
   get reviewRepo(): ReviewRepository {
     return (this._reviewRepo ??= new ReviewRepository(this.db));
+  }
+
+  /**
+   * PR intent detection. One instance per container so its background queue
+   * (concurrency 2) and in-flight de-duplication are shared by every caller
+   * (PR list sync, poll, review runs, the intent routes).
+   */
+  get intentService(): IntentService {
+    return (this._intentService ??= new IntentService({
+      repo: this.reviewRepo,
+      github: () => this.github(),
+      git: {
+        fetchPullHead: (repo, n) => this.git.fetchPullHead(repo, n),
+        readFileAt: (repo, ref, path) => this.git.readFileAt(repo, ref, path),
+      },
+      llm: (provider) => this.llm(provider),
+      tokenizer: { count: (text) => this.tokenizer.count(text) },
+      resolveModel: (workspaceId, feature) => resolveFeatureModel(this, workspaceId, feature),
+      loadDiff: (workspaceId, pull, repo) => loadDiff(this, this.reviewRepo, workspaceId, pull, repo),
+    }));
   }
 
   get codeIndex(): CodeIndex {

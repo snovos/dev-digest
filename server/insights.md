@@ -36,12 +36,27 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
   Why: the "one model call" and "no call when unindexed" rules need a test that runs without Docker
   Verified: `pnpm exec vitest run test/conventions-pure.test.ts` → 9 passed
   Confidence: high
+- **`parseUnifiedDiff` drops a file section that has no `---`/`+++` header lines** — a fixture with only `diff --git …` + `@@` lines lost its second file, so `IntentService` never saw the changed `specs/*.plan.md` → write diff fixtures with `--- a/…` and `+++ b/…` (`test/intent-service.test.ts`) [2026-12-05]
+  Verified: failing then passing run of `pnpm exec vitest run test/intent-service.test.ts`
+  Confidence: high
+- **`IntentService` is one container instance** — `container.intentService` owns the `PQueue({concurrency: 2})` and in-flight `Set`, so PR list sync, poll, review runs and the intent routes share one de-duplicated queue → do not `new IntentService(container)` in routes (tests construct it with `deps`) [2026-12-05]
+  Verified: `test/intent-service.test.ts` concurrency/dedupe case
+  Confidence: high
+- **Correction: `IntentService` is one container instance** — the in-flight tracker is now a `Map<prId, Promise>` that `ensureForRun` and `detect` await (no second classifier call while a background detection runs), and the constructor takes only narrow `IntentDeps` ports (no `Container`); routes and `ReviewRunExecutor` get the instance once at setup [2026-12-05]
+  Verified: `test/intent-service.test.ts` "awaits an in-flight background detection" fails with the await removed, passes with it
+  Confidence: high
+- **Clone reads are working-tree reads** — `SimpleGitClient.readFile` reads the checkout (base branch), and `fetchPullHead` only creates the `pr-<n>` ref without checkout; the review path never calls `fetchPullHead` (`loadDiff` falls back to `pr_files`) → read PR-head content with `GitClient.readFileAt(repo, headSha, path)` after a best-effort `fetchPullHead` [2026-12-05]
+  Verified: `test/git-adapter-safety.test.ts` readFileAt cases (working tree still returns base content)
+  Confidence: high
 
 ## Tool and library notes
 
 - **Fastify route validation**: Zod schemas for `params`/`body`/response via `fastify-type-provider-zod`. One schema does both validation and serialization. Invalid input returns 422 before the handler runs. [2026-11-20]
 - **Drizzle `.returning()` destructure is possibly undefined** — `const [row] = await tx.insert(...).returning()` fails `TS18048` under this tsconfig → guard with `if (!row) throw` (`SkillsRepository.insertPublished`) [2026-11-25]
   Verified: `pnpm typecheck` before and after the guard
+  Confidence: high
+- **`pnpm typecheck` does not check `test/`** — `server/tsconfig.json` has `"include": ["src/**/*.ts"]` and vitest strips types, so a type error in a test passes both gates → typecheck edited tests with a temporary tsconfig that extends `./tsconfig.json`, sets `"rootDir": ".."` (reviewer-core sources are pulled in) and includes the test files; delete it afterwards [2026-12-05]
+  Verified: caught a `never[]` mock return type in `test/intent-service.test.ts` that both gates missed
   Confidence: high
 
 
@@ -54,6 +69,9 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
   Confidence: medium
 - **`Failed query: … ANY(($2)::uuid[])` from a raw `sql` template** — Drizzle expands a JS array interpolated into `sql\`\`` into separate params, so `= ANY(${ids}::uuid[])` becomes a scalar cast to an array and Postgres rejects it → build the list with `idIn(column, ids)` (`skills/repository.ts`), which uses `sql.join` to render `IN ($1::uuid, …)`; or use Drizzle's `inArray` when no table alias is involved [2026-11-30]
   Verified: `test/skills-pure.test.ts` renders the SQL through `PgDialect.sqlToQuery`
+  Confidence: high
+- **`column "head_sha" of relation "pr_intent" does not exist` in every `.it` suite** — `seed.ts` now inserts the PR intent columns added to `prIntent` (`db/schema/reviews.ts`), and the testcontainers DB is built from `src/db/migrations`, so all 8 `.it` files fail in seeding until the migration exists → run `pnpm db:generate`, review the SQL, then rerun `pnpm exec vitest run .it.test` [2026-12-05]
+  Verified: `pnpm exec vitest run .it.test` → 8 files failed, all on this error
   Confidence: high
 
 ## Session notes

@@ -4,15 +4,23 @@ Local-first AI PR reviewer. This is the **starter template**: one feature end to
 end (import a PR → agent review). Roadmap milestones (M1–M8) are intentionally
 absent — don't build them unless asked.
 
-Packages (each has its own `AGENTS.md`, `README.md`, `insights.md`, `specs/` for feature
-requirements and `docs/` for module documentation; read the package's `AGENTS.md` before
-editing there):
+Packages (each has its own `AGENTS.md`, `README.md`, `insights.md` and `docs/` for module
+documentation; read the package's `AGENTS.md` before editing there):
 
 - `server/` — Fastify 5 API + Drizzle/Postgres (pgvector) · port 3001
 - `client/` — Next.js 15 studio · port 3000
 - `reviewer-core/` — pure review engine (diff → prompt → LLM → grounded findings)
 - `e2e/` — deterministic browser suite (agent-browser, no LLM)
 - `server/src/vendor/shared` — Zod contracts shared by every package
+
+Project subagents (planner, implementer, test-writer, plan-verifier, architecture-review, doc-writer, researcher) and the order to use them: `.claude/agents/README.md`.
+
+**Feature specs** (requirements and acceptance criteria): one spec per feature, covering
+client and server together, kept where the behaviour is experienced, so UI features go in
+`client/specs/` (template in `client/specs/README.md`). A feature with no UI (a background
+job, CI runner, review-engine rule) goes in `server/specs/` or `reviewer-core/specs/`, created
+when the first such spec is needed. `e2e/specs/` holds browser test flows, not feature specs.
+Spec status: `draft` → `accepted` (set by the user only) → `shipped`.
 
 **Source of truth:** the package `README.md` files (and `TESTING.md`). If this
 file and a README disagree, the README wins — fix this file.

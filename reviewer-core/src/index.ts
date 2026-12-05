@@ -15,12 +15,39 @@
 export {
   assemblePrompt,
   wrapUntrusted,
+  SCOPE_INSTRUCTION,
   type PromptParts,
   type AssembledPrompt,
 } from './prompt.js';
 
 // Citation grounding — the mandatory mechanical gate for diff findings.
 export { groundFindings, groundingSummary, type GroundingResult } from './grounding.js';
+
+// Scope filter — runs after grounding when the PR has an intent.
+export { applyScopeFilter, isSeriousFinding, type ScopeFilterResult } from './scope.js';
+
+// PR intent classifier (pure prompt + one structured call through the injected LLM).
+export {
+  classifyIntent,
+  buildIntentPrompt,
+  normaliseIntent,
+  extractHunkHeaders,
+  hunkHeaderLines,
+  extractIssueRefs,
+  extractTicketKeys,
+  extractDocPaths,
+  extractUrls,
+  isLinkedDocPath,
+  isSafeRepoPath,
+  IntentClassification,
+  INTENT_CAPS,
+  type IntentInput,
+  type IntentFileInput,
+  type IntentPrompt,
+  type IntentPromptComponent,
+  type IntentPromptOptions,
+  type IntentClassificationResult,
+} from './intent.js';
 
 // Structured-output helpers (Zod → JSON Schema + parse-with-repair).
 export {

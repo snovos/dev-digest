@@ -49,3 +49,4 @@ _Empty for now. Add a line per spec as it is written, for example:_
 - `cost-badge.md` — cost per run and per PR in the PR list, Agent runs card and run drawer
 - `findings-counters.md` — per-severity findings counters on the PR list and Agent runs card, and the findings modal
 - `review-run-severity-filter.md` — single-select severity pills that filter one review run's findings
+- `pr-intent.md` — PR intent card (summary, in/out of scope, sources, stale, re-detect), detection on PR import from title/description/commits/issue/linked docs, intent-aware review scope filter, intent model setting

@@ -13,8 +13,8 @@ export async function loadDiff(
   container: Container,
   repo: ReviewRepository,
   workspaceId: string,
-  pull: PullRow,
-  repoRow: typeof schema.repos.$inferSelect,
+  pull: Pick<PullRow, 'id' | 'base' | 'headSha'>,
+  repoRow: Pick<typeof schema.repos.$inferSelect, 'owner' | 'name'>,
 ): Promise<UnifiedDiff> {
   try {
     const diff = await container.git.diff(

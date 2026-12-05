@@ -34,6 +34,15 @@ Read via the `engineering-insights` skill. Rules live in `reviewer-core/CLAUDE.m
 
 - _None yet._
 
+## Decisions
+
+- **Scope filter runs after grounding, before scoring** — `reviewPullRequest` calls `groundFindings` → `applyScopeFilter(ground.kept, !!input.intent)` → `scoreFromFindings(scope.kept)` (`src/review/run.ts`, `src/scope.ts`), so an ungrounded finding can never be the kept serious out-of-scope signal, and no intent means no filtering [2026-12-05]
+  Why: spec `client/specs/pr-intent.md` "Review with intent" §2; keeps the grounding gate first
+  Verified: `npm test` → `test/run.test.ts` AC22 case
+  Confidence: high
+- **`INJECTION_GUARD` is exported from `src/prompt.ts`** for the intent classifier prompt (`src/intent.ts`), not re-exported from `src/index.ts` → reuse it for new pure prompts instead of writing a second guard [2026-12-05]
+  Confidence: high
+
 ## Legacy entries
 
 ## 2026-11-20 — The model's score is ignored
