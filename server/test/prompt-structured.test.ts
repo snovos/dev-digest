@@ -53,4 +53,16 @@ describe('structured-output helpers', () => {
     const notJson = parseWithRepair(schema, 'totally not json');
     expect(notJson.ok).toBe(false);
   });
+
+  it('parseWithRepair diagnostic names paths and codes but never echoes model output', () => {
+    const schema = z.object({ items: z.array(z.object({ category: z.enum(['perf', 'bug']) })) });
+    const bad = parseWithRepair(schema, '{"items":[{"category":"perf"},{"category":"SECRET-performance"}]}');
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      expect(bad.diagnostic).toBe('items.1.category:invalid_enum_value');
+      expect(bad.diagnostic).not.toContain('SECRET');
+    }
+    const cut = parseWithRepair(schema, '{"items":[{"category":"pe');
+    if (!cut.ok) expect(cut.diagnostic).toBe('invalid_json');
+  });
 });

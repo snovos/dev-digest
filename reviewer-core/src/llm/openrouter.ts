@@ -64,6 +64,9 @@ export class OpenRouterProvider implements LLMProvider {
     let tokensOut = 0;
     let costFromApi: number | null = null;
     let lastRaw = '';
+    // Per-attempt failure summaries: finish reason, output size and Zod issue
+    // paths/codes. No model text, so the message is safe for run logs.
+    const failures: string[] = [];
 
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
       const res = await this.client.chat.completions.create({
@@ -109,10 +112,16 @@ export class OpenRouterProvider implements LLMProvider {
           attempts: attempt,
         };
       }
+      failures.push(
+        `#${attempt} finish=${choice.finish_reason ?? 'unknown'} chars=${lastRaw.length} ${parsed.diagnostic}`,
+      );
       messages.push({ role: 'assistant', content: lastRaw });
       messages.push({ role: 'user', content: parsed.repromptMessage });
     }
-    throw new Error(`OpenRouter structured output failed schema validation for ${req.schemaName}`);
+    throw new Error(
+      `OpenRouter structured output failed schema validation for ${req.schemaName} ` +
+        `(${failures.join('; ')})`,
+    );
   }
 
   /**

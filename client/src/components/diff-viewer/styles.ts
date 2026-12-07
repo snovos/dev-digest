@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import { SEV } from "@devdigest/ui";
+import type { FindingSeverity } from "../../lib/diff-findings";
 import type { Line } from "./helpers";
 
 /** Co-located styles for the DiffViewer (extracted from inline styles). */
@@ -57,6 +59,9 @@ export const s = {
     userSelect: "none",
     flexShrink: 0,
   } satisfies CSSProperties,
+  lineFindings: { display: "inline-flex", alignItems: "center", flexShrink: 0, paddingRight: 8 } satisfies CSSProperties,
+  inlineFindingCard: { padding: "6px 12px 8px 58px" } satisfies CSSProperties,
+  headerSpacer: { flex: 1 } satisfies CSSProperties,
   lineText: {
     flex: 1,
     whiteSpace: "pre-wrap",
@@ -88,5 +93,45 @@ export function lineSignFor(kind: Line["kind"]): CSSProperties {
     textAlign: "center",
     color: kind === "add" ? "var(--code-add-text)" : kind === "del" ? "var(--code-del-text)" : "var(--text-muted)",
     flexShrink: 0,
+  };
+}
+
+/** Finding marker: a 3px left bar (inset, so the gutter does not shift) plus a full-row tint. */
+export function markerRowFor(severity: FindingSeverity): CSSProperties {
+  return { boxShadow: `inset 3px 0 0 ${SEV[severity].c}`, background: SEV[severity].bg };
+}
+
+/** File-header chip: most severe finding's icon and the file's finding count. */
+export function findingChipFor(severity: FindingSeverity): CSSProperties {
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    flexShrink: 0,
+    padding: "1px 6px",
+    borderRadius: 999,
+    fontSize: 11.5,
+    fontWeight: 600,
+    color: SEV[severity].c,
+    background: SEV[severity].bg,
+  };
+}
+
+/** Icon button at the right edge of a line, one per finding anchored there. */
+export function lineFindingBtnFor(severity: FindingSeverity, open: boolean): CSSProperties {
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    width: 20,
+    height: 20,
+    padding: 0,
+    marginRight: 4,
+    border: `1px solid ${open ? SEV[severity].c : "transparent"}`,
+    borderRadius: 4,
+    background: "transparent",
+    color: SEV[severity].c,
+    cursor: "pointer",
   };
 }

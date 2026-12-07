@@ -136,3 +136,82 @@ describe('reviewPullRequest (engine)', () => {
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
   });
 });
+
+describe('reviewPullRequest with intent (scope filter after grounding)', () => {
+  const intent = { intent: 'Tune config', in_scope: ['config'], out_of_scope: ['security is out of scope'] };
+  const base = {
+    severity: 'WARNING' as const,
+    category: 'style' as const,
+    file: 'src/config.ts',
+    start_line: 11,
+    end_line: 11,
+    rationale: 'r',
+    confidence: 0.5,
+    kind: 'finding' as const,
+  };
+
+  async function run(findings: unknown[], withIntent: boolean) {
+    const llm = new MockLLMProvider('openai', {
+      structured: { verdict: 'comment', summary: 's', score: 5, findings },
+    });
+    const diff = await new MockGitClient().diff();
+    const outcome = await reviewPullRequest({
+      systemPrompt: 's',
+      model: 'm',
+      diff,
+      llm,
+      ...(withIntent ? { intent } : {}),
+    });
+    const prompt = (llm.calls[0]!.req as { messages: { content: string }[] }).messages[1]!.content;
+    return { outcome, prompt };
+  }
+
+  it('drops an out-of-scope WARNING style finding and scores without it (AC19)', async () => {
+    const { outcome, prompt } = await run(
+      [
+        { ...base, id: 'in', title: 'in' },
+        { ...base, id: 'out', title: 'out', scope: 'out' },
+      ],
+      true,
+    );
+    expect(prompt).toContain('## PR intent');
+    expect(outcome.review.findings.map((x) => x.id)).toEqual(['in']);
+    expect(outcome.scope).toEqual({ dropped: 1, signalKept: false });
+    // one WARNING remains → same score as a review with just that finding
+    const { outcome: only } = await run([{ ...base, id: 'in', title: 'in' }], false);
+    expect(outcome.review.score).toBe(only.review.score);
+  });
+
+  it('keeps one serious out-of-scope security CRITICAL despite an injected intent (AC20, AC21)', async () => {
+    const { outcome } = await run(
+      [
+        { ...base, id: 'bug', title: 'bug', severity: 'CRITICAL', category: 'bug', confidence: 0.6, scope: 'out' },
+        { ...base, id: 'sec', title: 'sec', severity: 'CRITICAL', category: 'security', confidence: 0.9, scope: 'out' },
+      ],
+      true,
+    );
+    expect(outcome.review.findings.map((x) => x.id)).toEqual(['sec']);
+    expect(outcome.review.findings[0]!.severity).toBe('CRITICAL');
+    expect(outcome.review.score).toBe(65);
+    expect(outcome.scope).toEqual({ dropped: 1, signalKept: true });
+  });
+
+  it('never picks an ungrounded finding as the signal (AC22)', async () => {
+    const { outcome } = await run(
+      [
+        { ...base, id: 'ghost', title: 'ghost', severity: 'CRITICAL', confidence: 1, start_line: 999, end_line: 999, scope: 'out' },
+        { ...base, id: 'real', title: 'real', severity: 'CRITICAL', confidence: 0.2, scope: 'out' },
+      ],
+      true,
+    );
+    expect(outcome.dropped.map((d) => d.finding.id)).toEqual(['ghost']);
+    expect(outcome.review.findings.map((x) => x.id)).toEqual(['real']);
+  });
+
+  it('filters nothing without an intent (AC23)', async () => {
+    const { outcome, prompt } = await run([{ ...base, id: 'out', title: 'out', scope: 'out' }], false);
+    expect(prompt).not.toContain('## PR intent');
+    expect(outcome.review.findings).toHaveLength(1);
+    expect(outcome.scope).toBeNull();
+  });
+});

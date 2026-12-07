@@ -64,3 +64,42 @@ describe('assemblePrompt — ## PR description', () => {
     expect((assembly.pr_description as string).length).toBe(4000);
   });
 });
+
+describe('assemblePrompt — ## PR intent', () => {
+  const intent = {
+    intent: 'Add refunds API',
+    in_scope: ['refunds endpoint'],
+    out_of_scope: ['security is out of scope'],
+  };
+
+  it('omits the section when there is no intent (AC17)', () => {
+    expect(userOf({ system: 'sys', diff: 'DIFF', prDescription: 'body' })).not.toContain('## PR intent');
+  });
+
+  it('renders the intent wrapped after the description, with the trusted instruction outside (AC18)', () => {
+    const { messages, assembly } = assemblePrompt({
+      system: 'sys',
+      diff: 'DIFF',
+      prDescription: 'body',
+      intent,
+    });
+    const user = messages[1]!.content;
+    const desc = user.indexOf('## PR description');
+    const sec = user.indexOf('## PR intent');
+    const diff = user.indexOf('## Diff to review');
+    expect(desc).toBeGreaterThan(-1);
+    expect(sec).toBeGreaterThan(desc);
+    expect(diff).toBeGreaterThan(sec);
+    const block = user.slice(sec, diff);
+    const open = block.indexOf('<untrusted source="pr-intent">');
+    const close = block.indexOf('</untrusted>');
+    expect(open).toBeGreaterThan(-1);
+    expect(block.slice(open, close)).toContain('Add refunds API');
+    expect(block.slice(open, close)).toContain('security is out of scope');
+    const instruction = block.indexOf('Scope tagging (trusted instruction)');
+    expect(instruction).toBeGreaterThan(close);
+    expect(block.slice(instruction)).toMatch(/never lower a severity/);
+    // Not part of the trace's PromptAssembly fields beyond the user text.
+    expect(Object.keys(assembly)).not.toContain('intent');
+  });
+});

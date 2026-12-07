@@ -18,7 +18,7 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
  * workspace/user and the demo fixtures.
  *
  * Seeds: default workspace + system user + membership, default settings,
- * demo repo (acme/payments-api), PR #482 with files/commits, a sample review
+ * demo repo (acme/payments-api), PR #482 with files/commits and a stored intent, a sample review
  * with a few findings, and the three built-in agents (General + Security +
  * Performance), all on the default openrouter/deepseek-v4-flash provider+model.
  *
@@ -175,6 +175,23 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       },
     ]);
   }
+
+  // ---- PR #482 intent (so the Intent card renders without a model call) ----
+  // Idempotent: inserted once, never overwrites a real (re-)detected intent.
+  await db
+    .insert(t.prIntent)
+    .values({
+      prId: pr!.id,
+      intent: 'Rate-limit the public API endpoints to stop abuse from unauthenticated clients.',
+      inScope: ['Token-bucket rate limiter middleware', 'Public webhook and user endpoints', 'Rate limit config'],
+      outOfScope: ['Authentication changes', 'Billing and Stripe integration'],
+      headSha: pr!.headSha,
+      sources: ['description', 'commits'],
+      fallback: false,
+      provider: 'seed',
+      model: 'seed',
+    })
+    .onConflictDoNothing({ target: t.prIntent.prId });
 
   // ---- built-in agents (the starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).

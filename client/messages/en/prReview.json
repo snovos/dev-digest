@@ -58,7 +58,48 @@
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
     "filesCount": "{count} files",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "smartOrder": "Smart order",
+    "originalOrder": "Original order",
+    "orderLabel": "Diff order",
+    "showFindings": "Show findings",
+    "hideFindings": "Hide findings",
+    "reviewerOrdered": "Reviewer-ordered diff",
+    "totals": "{files, plural, one {# file} other {# files}} · +{additions} −{deletions}",
+    "groupCount": "{count, plural, one {# file} other {# files}}",
+    "fileFindings": "{count, plural, one {# finding} other {# findings}}, most severe {severity}",
+    "sectionFindings": "{count, plural, one {# finding} other {# findings}}",
+    "lineFinding": "{severity}: {title}",
+    "toggleSection": "Collapse or expand {role}",
+    "expandAllFiles": "Expand all files",
+    "collapseAllFiles": "Collapse all files",
+    "severity": {
+      "critical": "blocker",
+      "warning": "warning",
+      "suggestion": "suggestion"
+    },
+    "role": {
+      "core": {
+        "name": "Core logic",
+        "subtitle": "The substance of the change — review closely"
+      },
+      "tests": {
+        "name": "Tests",
+        "subtitle": "Checks that the change works"
+      },
+      "wiring": {
+        "name": "Wiring",
+        "subtitle": "Hooks the core into the app"
+      },
+      "docs": {
+        "name": "Docs",
+        "subtitle": "Explains the change"
+      },
+      "boilerplate": {
+        "name": "Boilerplate",
+        "subtitle": "Generated / mechanical — skim"
+      }
+    }
   },
   "list": {
     "breadcrumb": "Pull Requests",
@@ -122,5 +163,34 @@
     "noFindings": "No findings",
     "popoverLabel": "Findings for this pull request",
     "loading": "Loading findings…"
+  },
+  "intent": {
+    "title": "Intent",
+    "loading": "Loading intent",
+    "loadError": "Couldn't load the intent.",
+    "emptyTitle": "No intent detected yet.",
+    "emptyHint": "It is detected automatically before the next review, or you can detect it now.",
+    "detect": "Detect intent",
+    "redetect": "Re-detect",
+    "stale": "Stale",
+    "staleHint": "The PR changed since this intent was detected",
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "nothingListed": "Nothing listed",
+    "derivedFrom": "Derived from",
+    "detectedMeta": "Detected {when} · {model}",
+    "detectFailed": "Detection failed: {message}",
+    "source": {
+      "description": "Description",
+      "linked_issue": "Linked issue",
+      "ticket_ref": "Ticket ref",
+      "linked_doc": "Linked doc",
+      "commits": "Commits",
+      "title": "Title",
+      "diff_structure": "Diff structure",
+      "fallback": "Diff-only fallback"
+    },
+    "quotedSummary": "“{summary}”",
+    "unknownModel": "unknown model"
   }
 }

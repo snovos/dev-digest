@@ -57,4 +57,13 @@ describe("FindingCard (smoke, both themes)", () => {
     fireEvent.click(screen.getByText("Dismiss"));
     expect(onAction).toHaveBeenCalledWith("dismiss");
   });
+
+  it("calls onCollapse on a header click instead of collapsing itself", () => {
+    const onCollapse = vi.fn();
+    renderWithIntl(<FindingCard f={FINDING} defaultExpanded onCollapse={onCollapse} />);
+    fireEvent.click(screen.getByText("Hardcoded Stripe secret key"));
+    expect(onCollapse).toHaveBeenCalledTimes(1);
+    // the card stays open; the caller decides whether to unmount it
+    expect(screen.getByText("Accept")).toBeInTheDocument();
+  });
 });
