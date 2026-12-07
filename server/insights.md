@@ -74,6 +74,10 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
   Verified: `pnpm exec vitest run .it.test` → 8 files failed, all on this error
   Confidence: high
 
+- **Review diff included already-merged files (245 vs the PR's 70)** — `loadDiff` ran `git diff <base>...<head>` in the clone (`server/clones/<owner>/<name>`, `DEVDIGEST_CLONE_DIR`), whose `main`/`origin/main` were never refreshed (stuck at the starter commit), so findings cited files the PR page never lists → `loadDiff` now uses the local diff only when `localDiffMatchesPr` (same file set as `pr_files`), else the stored GitHub patches (`diff-loader.ts`) [2026-12-06]
+  Verified: `git diff --name-only main...702f5d7` → 245 vs 70 `pr_files` rows; `test/diff-loader-pure.test.ts` passes
+  Confidence: high
+
 ## Session notes
 
 - - **Skills feature build, server side** — schema, module, review wiring and the agent unlink route were added; the migration for `skills_workspace_name_uq` and `skill_versions.note` was not generated (see Open questions) [2026-11-25]

@@ -28,6 +28,9 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
   Confidence: high
 - **Skill mutations invalidate through one helper** — `useSkillInvalidation` in `src/lib/hooks/skills.ts` clears `skills`, `skill`, `skill-versions` and `agent-skills`; new skill mutations should reuse it rather than invalidate ad hoc [2026-11-25]
   Confidence: high
+- **Severity rank is route-local, not in `severity-tally`** — `src/lib/severity-tally.ts` has no rank; the only one is `SEVERITY_ORDER` in `app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts`, which `src/lib` may not import → `src/lib/diff-findings.ts` keeps its own `SEVERITY_RANK` (same order); promote both to one lib module if a third consumer appears [2026-12-06]
+  Verified: read both files this session
+  Confidence: high
 
 
 ## Tool and library notes
@@ -44,6 +47,14 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 - **`@testing-library/user-event` is not installed in `client/`** — importing it fails with `Failed to resolve import "@testing-library/user-event"` → use `fireEvent` from `@testing-library/react`, as the existing component tests do (`IntentCard.test.tsx`) [2026-12-05]
   Verified: failing run, then `pnpm exec vitest run IntentCard` 4 passed
   Confidence: high
+- **Kit `Button` `active` only changes `kind="tertiary"`** — the other kinds ignore `active` in `src/vendor/ui/primitives/Button.tsx`; `aria-pressed` passes through `...rest` → for a segmented control use `kind="tertiary"` with `active` + `aria-pressed` (`DiffTab` order toggle) [2026-12-06]
+  Verified: read `Button.tsx`; `DiffTab.test.tsx` asserts `aria-pressed`
+  Confidence: high
+
+- **`toHaveStyle` matches CSS custom-property values in jsdom** — `expect(row).toHaveStyle({ background: "var(--warn-bg)" })` passes for an inline `background: SEV[sev].bg` and fails once the tint is removed → safe to assert severity tints by token in `DiffTab.test.tsx` [2026-12-06]
+  Verified: removed the background from `markerRowFor`, AC5/AC6 tests failed; restored, 17 passed
+  Confidence: high
+
 
 ## Recurring errors and fixes
 
@@ -56,6 +67,10 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 - **`tsc` reports missing `@devdigest/shared` exports that do exist** — after copying `contracts/knowledge.ts` into `src/vendor/shared`, the first `tsc` (tsconfig `incremental: true`) reported TS2305 for the new names; a second run was clean → re-run before chasing the error [2026-11-30]
   Verified: same command, second run, no errors
   Confidence: medium
+
+- **`Module not found: Can't resolve './contracts/findings.js'` in `next dev`/`next build`** — a runtime (non-`type`) import from `@devdigest/shared` in client code pulls `src/vendor/shared/index.ts` into the webpack bundle, and Next can't resolve its `./contracts/*.js` re-exports; vitest resolves them, so tests and `tsc` stay green → use `import type` only, and mirror runtime values locally with a drift test (`CHIP_ORDER` in `src/lib/intent.ts`, `FEATURE_MODELS` in `src/lib/feature-models.ts`) [2026-12-05]
+  Verified: error reported from the running app with the value import; `pnpm build` → `✓ Compiled successfully` after switching to `import type`
+  Confidence: high
 
 ## Session notes
 
@@ -78,6 +93,8 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
   Why: without the flush, a publish right after typing would release the previous draft
   Confidence: high
 - **`messages/en/skills.json` rewritten to agreed scope** — the old copy described URL import and "untrusted" skills, which the agreed scope dropped → keys now match the components; audit with the key-check script before adding copy [2026-11-25]
+  Confidence: high
+- **Inline finding cards reach the shared diff viewer only through a render slot** — `FindingCardSlot` (`openIds`, `onToggle`, `render`) in `src/components/diff-viewer/FileCard/FileCard.tsx`; `DiffTab` passes `render = (f) => <FindingCard … />`, so `src/components/diff-viewer/**` never imports `src/app/**`. Expand/collapse-all remounts a section's cards via the `DiffViewer` `resetKey` prop (losing per-file open state there is accepted) [2026-12-06]
   Confidence: high
 
 ## Legacy entries

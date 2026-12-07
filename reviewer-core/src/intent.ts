@@ -179,6 +179,20 @@ export interface IntentPromptComponent {
 export interface IntentPromptOptions {
   /** Injected token counter (e.g. the server's tokenizer). Kept pure: no I/O. */
   countTokens?: (text: string) => number;
+  /**
+   * Language the summary and scope items are written in: the reviewer's language,
+   * supplied by trusted config, never taken from PR content. Defaults to English.
+   */
+  language?: string;
+}
+
+/** Default output language for the intent (the app ships a single `en` locale). */
+export const DEFAULT_INTENT_LANGUAGE = 'English';
+
+/** Plain language names only ("English", "Brazilian Portuguese"); anything else falls back. */
+function outputLanguage(language: string | undefined): string {
+  const l = (language ?? '').trim();
+  return /^[\p{L} ()-]{2,40}$/u.test(l) ? l : DEFAULT_INTENT_LANGUAGE;
 }
 
 export interface IntentPrompt {
@@ -245,7 +259,12 @@ export function buildIntentPrompt(input: IntentInput, opts: IntentPromptOptions 
   const fallback = !has.description && !has.linked_issue && !has.ticket_ref && !has.linked_doc;
   const sources = SOURCE_ORDER.filter((s) => has[s]);
 
-  const system = `${INTENT_SYSTEM}\n\n${INJECTION_GUARD}`;
+  const language = outputLanguage(opts.language);
+  const system =
+    `${INTENT_SYSTEM}\n` +
+    `Write the summary and every in_scope / out_of_scope item in ${language}, whatever ` +
+    `language the PR title, description, commits or docs are written in. Keep code ` +
+    `identifiers, file paths and ticket keys as they are.\n\n${INJECTION_GUARD}`;
   const blocks: { name: string; text: string }[] = [];
   if (title) blocks.push({ name: 'title', text: `## PR title\n${wrapUntrusted('pr-title', title)}` });
   if (branch) blocks.push({ name: 'branch', text: `## Branch\n${wrapUntrusted('pr-branch', branch)}` });

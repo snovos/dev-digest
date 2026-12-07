@@ -101,6 +101,11 @@ export interface IntentDeps {
   loadDiff: (workspaceId: string, pull: IntentPull, repo: RepoRef) => Promise<UnifiedDiff>;
   now?: () => number;
   concurrency?: number;
+  /**
+   * Reviewer's language for the intent text. The app ships one locale (`en`), so this
+   * defaults to English; it is never derived from PR content.
+   */
+  language?: string;
   /** Default structured logger when a call passes none. */
   log?: PinoLike;
 }
@@ -383,7 +388,7 @@ export class IntentService {
       llm,
       choice.model,
       { title: pull.title, description: body, branch: pull.branch, commits, issue, files, docs },
-      { countTokens: (s) => tokenizer.count(s) },
+      { countTokens: (s) => tokenizer.count(s), language: this.deps.language },
     );
 
     const stored = await this.repo.upsertIntent(pull.id, {

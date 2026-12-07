@@ -49,7 +49,17 @@ export function extractJson(text: string): string {
 
 export type ParseResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string; repromptMessage: string };
+  | {
+      ok: false;
+      error: string;
+      repromptMessage: string;
+      /**
+       * Safe summary for logs and error messages: field paths and Zod issue codes
+       * only (e.g. `findings.3.category:invalid_enum_value`), or `invalid_json`.
+       * Never contains model output, unlike `error`.
+       */
+      diagnostic: string;
+    };
 
 export function parseWithRepair<T>(schema: z.ZodType<T>, raw: string): ParseResult<T> {
   let parsedJson: unknown;
@@ -69,6 +79,7 @@ export function parseWithRepair<T>(schema: z.ZodType<T>, raw: string): ParseResu
       ok: false,
       error: msg,
       repromptMessage: `${msg}\nReturn ONLY a single valid JSON object matching the schema, no prose.`,
+      diagnostic: 'invalid_json',
     };
   }
   const result = schema.safeParse(parsedJson);
@@ -76,9 +87,13 @@ export function parseWithRepair<T>(schema: z.ZodType<T>, raw: string): ParseResu
   const issues = result.error.issues
     .map((i) => `- ${i.path.join('.') || '(root)'}: ${i.message}`)
     .join('\n');
+  const codes = result.error.issues.map((i) => `${i.path.join('.') || '(root)'}:${i.code}`);
+  const diagnostic =
+    codes.slice(0, 5).join(', ') + (codes.length > 5 ? ` (+${codes.length - 5} more)` : '');
   return {
     ok: false,
     error: issues,
+    diagnostic,
     repromptMessage: `Your JSON did not match the required schema. Fix these and return ONLY valid JSON:\n${issues}`,
   };
 }

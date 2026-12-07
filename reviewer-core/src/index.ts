@@ -41,6 +41,7 @@ export {
   isSafeRepoPath,
   IntentClassification,
   INTENT_CAPS,
+  DEFAULT_INTENT_LANGUAGE,
   type IntentInput,
   type IntentFileInput,
   type IntentPrompt,
