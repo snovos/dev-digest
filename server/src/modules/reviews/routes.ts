@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { PrIntentResponse, RunRequest } from '@devdigest/shared';
+import { PrIntentResponse, RunRequest, SmartDiffResponse } from '@devdigest/shared';
 import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
@@ -15,6 +15,7 @@ import { ReviewService } from './service.js';
  *   GET    /pulls/:id/reviews                          → persisted reviews + findings for a PR
  *   GET    /pulls/:id/intent                           → stored PR intent + stale flag
  *   POST   /pulls/:id/intent/detect                    → detect the PR intent now (manual)
+ *   GET    /pulls/:id/smart-diff                       → changed files grouped by role (Smart Diff)
  *   POST   /findings/:id/(accept|dismiss)              → finding actions
  */
 const FINDING_ACTIONS = ['accept', 'dismiss'] as const;
@@ -23,6 +24,7 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
   const { container } = app;
   const service = new ReviewService(container);
   const intents = container.intentService;
+  const smartDiff = container.smartDiffService;
 
   // ---- Run a review (manual trigger) -------------------------------
   // Tight per-route limit: each call can fan out to expensive LLM runs.
@@ -133,6 +135,17 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
     const { workspaceId } = await getContext(container, req);
     return service.reviewsForPull(workspaceId, req.params.id);
   });
+
+  // ---- Smart Diff -------------------------------------------------------------
+  // Pure over the stored pr_files (no LLM, no GitHub call).
+  app.get(
+    '/pulls/:id/smart-diff',
+    { schema: { params: IdParams, response: { 200: SmartDiffResponse } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return smartDiff.get(workspaceId, req.params.id);
+    },
+  );
 
   // ---- PR intent ------------------------------------------------------------
   // Read only: opening the PR page never triggers detection.

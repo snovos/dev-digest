@@ -1,6 +1,6 @@
 /* RoleGroupHeader — the header above one Smart Diff role group: a chevron that
    collapses the section, coloured square, role name, subtitle and, on the right,
-   the section's finding count, its file count and an expand/collapse-all button. */
+   the section's files-with-findings count, its file count and an expand/collapse-all button. */
 "use client";
 
 import React from "react";
@@ -43,7 +43,7 @@ export function RoleGroupHeader({
   /** Whether the section's file cards are rendered. */
   expanded: boolean;
   onToggle: () => void;
-  /** The section's finding summary; null when it has none or findings are hidden. */
+  /** Files in the section with findings (count + most severe); null when none or findings are hidden. */
   findings: FindingSummary | null;
   /** True when the section's last expand/collapse-all choice was "expand". */
   allOpen: boolean;
@@ -70,13 +70,13 @@ export function RoleGroupHeader({
         {findings && (
           <span
             role="img"
-            aria-label={t("smartDiff.sectionFindings", { count: findings.count })}
+            aria-label={t("smartDiff.sectionFindingFiles", { count: findings.count })}
             data-severity={findings.severity}
             className="tnum"
             style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 600, color: SEV[findings.severity].c }}
           >
             <span style={{ width: 7, height: 7, borderRadius: 999, background: SEV[findings.severity].c }} />
-            {findings.count}
+            {t("smartDiff.sectionFindingFiles", { count: findings.count })}
           </span>
         )}
         <span className="tnum" style={{ fontSize: 12, color: "var(--text-muted)" }}>

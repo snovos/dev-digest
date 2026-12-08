@@ -78,7 +78,8 @@ export const PrHistory = z.object({
 export type PrHistory = z.infer<typeof PrHistory>;
 
 // ---- Smart Diff ----
-export const SmartDiffRole = z.enum(['core', 'wiring', 'boilerplate']);
+/** Closed set of file roles, listed in display order (substance first). */
+export const SmartDiffRole = z.enum(['core', 'tests', 'wiring', 'docs', 'boilerplate']);
 export type SmartDiffRole = z.infer<typeof SmartDiffRole>;
 
 export const SmartDiffFile = z.object({
@@ -87,6 +88,8 @@ export const SmartDiffFile = z.object({
   additions: z.number().int(),
   deletions: z.number().int(),
   finding_lines: z.array(z.number().int()),
+  /** True for CI / agent config paths (`.github/`, `.claude/`); the client starts these expanded. */
+  sensitive: z.boolean().optional(),
 });
 export type SmartDiffFile = z.infer<typeof SmartDiffFile>;
 

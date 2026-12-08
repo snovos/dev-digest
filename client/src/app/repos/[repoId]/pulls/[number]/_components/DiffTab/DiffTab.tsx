@@ -6,8 +6,9 @@ import { SectionLabel, Button, Skeleton } from "@devdigest/ui";
 import { DiffViewer, type DiffCommentApi, type FindingCardSlot, type FindingMarkerStrings } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
 import { notify } from "@/lib/toast";
-import { buildFindingMarkers, summarizeFindings } from "@/lib/diff-findings";
-import { groupFilesByRole, startsExpanded, type FileRole } from "@/lib/file-role";
+import { useSmartDiff } from "@/lib/hooks/smart-diff";
+import { buildFindingMarkers, summarizeFindingFiles } from "@/lib/diff-findings";
+import { groupFilesByRole, roleMap, sensitivePaths, startsExpanded, type FileRole } from "@/lib/file-role";
 import type { PrFile } from "@devdigest/shared";
 import { FindingCard } from "../FindingCard/FindingCard";
 import { RoleGroupHeader } from "./RoleGroupHeader";
@@ -31,12 +32,12 @@ interface DiffTabProps {
 export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
-  // Comments start hidden so the diff is clean by default — toggle to reveal.
-  const [showComments, setShowComments] = React.useState(false);
   const t = useTranslations("prReview");
   const reviews = usePrReviews(prId);
+  const smart = useSmartDiff(prId);
   const [order, setOrder] = React.useState<DiffOrder>("smart");
-  const [showFindings, setShowFindings] = React.useState(true);
+  // One toggle for GitHub comments and finding markers; shown by default.
+  const [showAnnotations, setShowAnnotations] = React.useState(true);
   const [collapsedRoles, setCollapsedRoles] = React.useState<Set<FileRole>>(() => new Set());
   const [expandAll, setExpandAll] = React.useState<Partial<Record<FileRole, ExpandAllChoice>>>({});
   const [openFindingIds, setOpenFindingIds] = React.useState<Set<string>>(() => new Set());
@@ -47,7 +48,14 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
     [reviews.data],
   );
   const hasMarkers = files.some((f) => (markers.get(f.path)?.count ?? 0) > 0);
-  const groups = React.useMemo(() => groupFilesByRole(files), [files]);
+  // Roles come from the server; null when the smart diff is unavailable (request failed).
+  const roles = React.useMemo(() => (smart.data ? roleMap(smart.data) : null), [smart.data]);
+  // Sensitive paths (CI / agent config) start expanded in both orders; none when the smart diff failed.
+  const sensitive = React.useMemo(() => (smart.data ? sensitivePaths(smart.data) : new Set<string>()), [smart.data]);
+  const roleOf = React.useCallback((path: string): FileRole => roles?.get(path) ?? "core", [roles]);
+  const smartUnavailable = smart.isError;
+  const effectiveOrder: DiffOrder = smartUnavailable ? "original" : order;
+  const groups = React.useMemo(() => groupFilesByRole(files, roleOf), [files, roleOf]);
   const totals = React.useMemo(
     () => ({
       files: files.length,
@@ -56,7 +64,8 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
     }),
     [files],
   );
-  const defaultOpenFor = (f: PrFile) => startsExpanded(f.path, markers.get(f.path)?.count ?? 0);
+  const defaultOpenFor = (f: PrFile) =>
+    startsExpanded(roles ? roleOf(f.path) : null, markers.get(f.path)?.count ?? 0, sensitive.has(f.path));
   const findingStrings: FindingMarkerStrings = {
     chip: (count, severity) => t("smartDiff.fileFindings", { count, severity }),
     line: (severity, title) => t("smartDiff.lineFinding", { severity, title }),
@@ -67,7 +76,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
     },
   };
 
-  const findingsOn = showFindings && hasMarkers;
+  const findingsOn = showAnnotations && hasMarkers;
 
   const toggleFinding = (id: string) =>
     setOpenFindingIds((prev) => {
@@ -109,12 +118,12 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
     canComment: !!canComment && !!prId,
-    showComments,
+    showComments: showAnnotations,
     posting: create.isPending,
     onSubmit: async (input) => {
       try {
         const res = await create.mutateAsync(input);
-        setShowComments(true); // a just-posted comment shouldn't stay hidden
+        setShowAnnotations(true); // a just-posted comment shouldn't stay hidden
         return res;
       } catch (err) {
         notify.error(err instanceof Error ? err.message : "Couldn't post the comment to GitHub.");
@@ -136,53 +145,52 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
         icon="Code"
         right={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {commentCount > 0 && (
+            {(commentCount > 0 || hasMarkers) && (
               <Button
                 kind="ghost"
                 size="sm"
-                icon={showComments ? "EyeOff" : "Eye"}
-                onClick={() => setShowComments((v) => !v)}
+                icon={showAnnotations ? "EyeOff" : "Eye"}
+                onClick={() => {
+                  setShowAnnotations((v) => !v);
+                  setOpenFindingIds(new Set()); // Hide closes every card; Show brings none back
+                }}
               >
-                {showComments ? "Hide comments" : "Show comments"} ({commentCount})
+                {showAnnotations ? t("smartDiff.hideAnnotations") : t("smartDiff.showAnnotations")}
               </Button>
             )}
-         
             <div role="group" aria-label={t("smartDiff.orderLabel")} style={{ display: "inline-flex", gap: 2 }}>
-              <Button kind="tertiary" size="sm" active={order === "smart"} aria-pressed={order === "smart"} onClick={() => setOrder("smart")}>
+              <Button
+                kind="tertiary"
+                size="sm"
+                active={effectiveOrder === "smart"}
+                aria-pressed={effectiveOrder === "smart"}
+                disabled={smartUnavailable}
+                onClick={() => setOrder("smart")}
+              >
                 {t("smartDiff.smartOrder")}
               </Button>
               <Button
                 kind="tertiary"
                 size="sm"
-                active={order === "original"}
-                aria-pressed={order === "original"}
+                active={effectiveOrder === "original"}
+                aria-pressed={effectiveOrder === "original"}
                 onClick={() => setOrder("original")}
               >
                 {t("smartDiff.originalOrder")}
               </Button>
             </div>
-               {hasMarkers && (
-              <Button
-                kind="ghost"
-                size="sm"
-                icon={showFindings ? "EyeOff" : "Eye"}
-                onClick={() => {
-                  setShowFindings((v) => !v);
-                  setOpenFindingIds(new Set()); // Hide closes every card; Show brings none back
-                }}
-              >
-                {showFindings ? t("smartDiff.hideFindings") : t("smartDiff.showFindings")}
-              </Button>
-            )}
           </div>
         }
       >
         Files changed · {filesCount} files
       </SectionLabel>
-      {reviews.isLoading ? (
-        // Wait for findings so the initial expansion already accounts for them.
+      {smartUnavailable && (
+        <p style={{ margin: "0 0 10px", fontSize: 12.5, color: "var(--text-muted)" }}>{t("smartDiff.unavailable")}</p>
+      )}
+      {reviews.isLoading || smart.isLoading ? (
+        // Wait for findings and roles so the initial expansion already accounts for them.
         <Skeleton height={160} style={{ borderRadius: 7 }} />
-      ) : order === "original" || files.length === 0 ? (
+      ) : effectiveOrder === "original" || files.length === 0 ? (
         <DiffViewer files={files} {...viewerProps} defaultOpenFor={defaultOpenFor} />
       ) : (
         <>
@@ -212,7 +220,7 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
                   count={g.files.length}
                   expanded={expanded}
                   onToggle={() => toggleSection(g.role)}
-                  findings={findingsOn ? summarizeFindings(g.files.map((f) => markers.get(f.path))) : null}
+                  findings={findingsOn ? summarizeFindingFiles(g.files.map((f) => markers.get(f.path))) : null}
                   allOpen={choice?.open ?? false}
                   onToggleAll={() => toggleAllFiles(g.role)}
                 />

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildFindingMarkers, lineFindingsFor, lineMarkersFor, summarizeFindings } from "./diff-findings";
+import { buildFindingMarkers, lineFindingsFor, lineMarkersFor, summarizeFindingFiles, summarizeFindings } from "./diff-findings";
 
 type Input = Parameters<typeof buildFindingMarkers>[0][number];
 
@@ -26,6 +26,21 @@ describe("buildFindingMarkers", () => {
     ]);
     expect(markers.has("src/a.ts")).toBe(false);
     expect(markers.get("src/b.ts")?.count).toBe(1);
+  });
+});
+
+describe("summarizeFindingFiles", () => {
+  it("counts files with findings, ignoring dismissed ones, and keeps the most severe severity (AC11, AC14)", () => {
+    const markers = buildFindingMarkers([
+      finding({ file: "src/a.ts", severity: "WARNING" }),
+      finding({ file: "src/a.ts", severity: "CRITICAL" }),
+      finding({ file: "src/b.ts", severity: "WARNING" }),
+      finding({ file: "src/b.ts", severity: "CRITICAL", dismissed_at: "2026-12-01T00:00:00Z" }),
+      finding({ file: "src/c.ts", severity: "SUGGESTION", dismissed_at: "2026-12-01T00:00:00Z" }),
+    ]);
+    const entries = ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"].map((p) => markers.get(p));
+    expect(summarizeFindingFiles(entries)).toEqual({ count: 2, severity: "CRITICAL" });
+    expect(summarizeFindingFiles([markers.get("src/c.ts"), undefined])).toBeNull();
   });
 });
 

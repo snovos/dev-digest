@@ -153,7 +153,6 @@ separate refactor:
 | `src/modules/reviews/service.ts` | Imports `AgentRow` from `db/rows.js` | Move the type to a domain or contract type (§6) |
 | `src/modules/repo-intel/service.ts` | Imports `extractEndpoints` from `adapters/codeindex/extract.js` | Move the pure function into the domain core or behind a port (§6) |
 | `src/platform/errors.ts` | `AppError` carries `statusCode` | Accepted for now. New domain errors should not add status codes (§7) |
-| `src/modules/reviews/` | Both `repository.ts` and a `repository/` folder exist | Pick one layout for the module when next changed (§8) |
 | `fastify-best-practices` `database.md` | Recommends routes calling `fastify.repositories.*` | Not followed here (§0) |
 
 ## Related

@@ -4,7 +4,7 @@ import { waitForPrRuns } from './helpers/runs.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
-import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
+import { MockLLMProvider, MockEmbedder, MockGitClient, MockGitHubClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
 import type { Review } from '@devdigest/shared';
@@ -117,8 +117,16 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
       overrides: {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
+        // Hermetic intent detection: each run first detects the PR intent with the
+        // `intent` feature model (OpenRouter by default) and reads the PR / linked
+        // issue from GitHub. Unmocked, those were real network calls with the local
+        // keys (~5 s each run), which pushed runs past waitForPrRuns' 10 s timeout
+        // under the full .it load. The mock's Review fixture fails the intent
+        // schema, so the review runs without intent (as on any intent failure).
+        github: new MockGitHubClient(),
         llm: {
           [provider]: new MockLLMProvider(provider, { structured }),
+          openrouter: new MockLLMProvider('openai', { structured }),
         },
       },
     });

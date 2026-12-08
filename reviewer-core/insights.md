@@ -42,6 +42,9 @@ Read via the `engineering-insights` skill. Rules live in `reviewer-core/CLAUDE.m
   Confidence: high
 - **`INJECTION_GUARD` is exported from `src/prompt.ts`** for the intent classifier prompt (`src/intent.ts`), not re-exported from `src/index.ts` → reuse it for new pure prompts instead of writing a second guard [2026-12-05]
   Confidence: high
+- **Smart-diff role rules run boilerplate → tests → wiring → docs → core** (`RULE_ORDER`, `src/smart-diff/constants.ts`) — so `e2e/README.md` is tests and `.github/README.md` is wiring; `config.*` counts as wiring only with a code/JSON/YAML/TOML extension (`docs/config.md` stays docs); `.github/` and `.claude/` are wiring **and** `sensitive` (`SENSITIVE_DIRS`, `isSensitivePath`) so the UI never starts them collapsed — a PR author controls paths and could otherwise fold a CI or agent-config change away (security review 2026-12-07). Roles are a display hint only; nothing in grounding or scoring reads them [2026-12-07]
+  Verified: `test/smart-diff.test.ts` edge-case table
+  Confidence: high
 
 ## Legacy entries
 

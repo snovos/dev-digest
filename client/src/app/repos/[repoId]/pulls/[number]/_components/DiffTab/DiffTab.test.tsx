@@ -1,18 +1,26 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import type { FindingRecord, PrFile, ReviewRecord } from "@devdigest/shared";
+import type { FindingRecord, PrFile, PrReviewComment, ReviewRecord, SmartDiff, SmartDiffRole } from "@devdigest/shared";
 import prReview from "../../../../../../../../messages/en/prReview.json";
 import shell from "../../../../../../../../messages/en/shell.json";
 
 let reviews: ReviewRecord[];
-const { mutate } = vi.hoisted(() => ({ mutate: vi.fn() }));
+let comments: PrReviewComment[];
+/** The `useSmartDiff` result; `null` = build it from the rendered files (`smartFor`). */
+let smart: { data?: SmartDiff; isLoading: boolean; isError: boolean } | null;
+let currentFiles: PrFile[] = [];
+const { mutate, mutateAsync } = vi.hoisted(() => ({ mutate: vi.fn(), mutateAsync: vi.fn() }));
 
 vi.mock("@/lib/hooks/reviews", () => ({
   usePrReviews: () => ({ data: reviews, isLoading: false }),
-  usePrComments: () => ({ data: [] }),
-  useCreatePrComment: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  usePrComments: () => ({ data: comments }),
+  useCreatePrComment: () => ({ isPending: false, mutateAsync }),
   useFindingAction: () => ({ isPending: false, mutate }),
+}));
+
+vi.mock("@/lib/hooks/smart-diff", () => ({
+  useSmartDiff: () => smart ?? { data: smartFor(currentFiles), isLoading: false, isError: false },
 }));
 
 import { DiffTab } from "./DiffTab";
@@ -21,6 +29,59 @@ import { DiffTab } from "./DiffTab";
 function file(path: string, tag: string, n = 5): PrFile {
   const body = Array.from({ length: n }, (_, k) => `+${tag} line ${k + 1}`).join("\n");
   return { path, additions: n, deletions: 0, patch: `@@ -0,0 +1,${n} @@\n${body}` };
+}
+
+/** The server's role for each fixture path (reviewer-core rules); anything else is core. */
+const SERVER_ROLE: Record<string, SmartDiffRole> = {
+  "README.md": "docs",
+  "pnpm-lock.yaml": "boilerplate",
+  "src/server.ts": "wiring",
+  "src/config.ts": "wiring",
+  "src/a.test.ts": "tests",
+  ".github/workflows/ci.yml": "wiring",
+  ".claude/settings.json": "wiring",
+};
+
+/** Paths the server marks `sensitive` (reviewer-core `SENSITIVE_DIRS`). */
+const SERVER_SENSITIVE = new Set([".github/workflows/ci.yml", ".claude/settings.json"]);
+
+/** A smart diff response for `files`; `roles` overrides the server role per path. */
+function smartFor(files: PrFile[], roles: Record<string, SmartDiffRole> = {}): SmartDiff {
+  const groups = new Map<SmartDiffRole, SmartDiff["groups"][number]["files"]>();
+  for (const f of files) {
+    const role = roles[f.path] ?? SERVER_ROLE[f.path] ?? "core";
+    const list = groups.get(role) ?? [];
+    list.push({
+      path: f.path,
+      additions: f.additions ?? 0,
+      deletions: f.deletions ?? 0,
+      pseudocode_summary: null,
+      finding_lines: [],
+      sensitive: SERVER_SENSITIVE.has(f.path),
+    });
+    groups.set(role, list);
+  }
+  return {
+    groups: [...groups].map(([role, list]) => ({ role, files: list })),
+    split_suggestion: { too_big: false, total_lines: 0, proposed_splits: [] },
+  };
+}
+
+function comment(over: Partial<PrReviewComment>): PrReviewComment {
+  return {
+    id: 1,
+    path: "src/a.ts",
+    line: 1,
+    original_line: 1,
+    side: "RIGHT",
+    body: "Looks off",
+    user: "octocat",
+    created_at: "2026-12-01T00:00:00Z",
+    html_url: "https://github.com/acme/x/pull/1#discussion_r1",
+    in_reply_to_id: null,
+    is_outdated: false,
+    ...over,
+  };
 }
 
 function finding(over: Partial<FindingRecord>): FindingRecord {
@@ -58,18 +119,19 @@ function review(findings: FindingRecord[]): ReviewRecord {
   };
 }
 
-function tree(files: PrFile[]) {
+function tree(files: PrFile[], canComment = false) {
   return (
     <NextIntlClientProvider locale="en" messages={{ prReview, shell }} timeZone="UTC">
-      <DiffTab prId="pr-1" filesCount={files.length} files={files} />
+      <DiffTab prId="pr-1" filesCount={files.length} files={files} canComment={canComment} />
     </NextIntlClientProvider>
   );
 }
 
 /** Renders the tab; `rerender()` re-runs it against the current `reviews` (a refetch). */
-function renderTab(files: PrFile[]) {
-  const r = render(tree(files));
-  return { rerender: () => r.rerender(tree(files)) };
+function renderTab(files: PrFile[], { canComment = false }: { canComment?: boolean } = {}) {
+  currentFiles = files;
+  const r = render(tree(files, canComment));
+  return { rerender: () => r.rerender(tree(files, canComment)) };
 }
 
 /** Asserts the elements appear in this document order. */
@@ -116,7 +178,10 @@ const mixed: PrFile[] = [
 
 beforeEach(() => {
   reviews = [];
+  comments = [];
+  smart = null;
   mutate.mockReset();
+  mutateAsync.mockReset();
 });
 afterEach(cleanup);
 
@@ -197,25 +262,29 @@ describe("DiffTab (Smart Diff)", () => {
     renderTab([file("src/a.ts", "a"), file("src/b.ts", "b")]);
 
     expect(anyFindingMarker()).toBe(false);
-    expect(screen.queryByRole("button", { name: /findings/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /comments & findings/i })).not.toBeInTheDocument();
   });
 
-  it("hides every marker and open card, then brings markers back with no card open (AC8)", () => {
+  it("hides every comment, marker and open card, then brings them back with no card open (AC8)", () => {
     const f = finding({ file: "src/a.ts", start_line: 1, end_line: 1, title: "Typo" });
     reviews = [review([f])];
+    comments = [comment({ line: 2, original_line: 2, body: "Looks off" })];
     renderTab([file("src/a.ts", "a")]);
+    expect(screen.getByText("Looks off")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "warning: Typo" }));
     expect(card(f.id)).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Hide findings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide comments & findings" }));
     expect(anyFindingMarker()).toBe(false);
     expect(card(f.id)).toBeNull();
-    // hiding findings does not re-collapse the file
+    expect(screen.queryByText("Looks off")).not.toBeInTheDocument();
+    // hiding does not re-collapse the file
     expect(screen.getByText("a line 1")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show findings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show comments & findings" }));
+    expect(screen.getByText("Looks off")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "1 finding, most severe warning" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "1 finding" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "1 file with findings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "warning: Typo" })).toHaveAttribute("aria-expanded", "false");
     expect(card(f.id)).toBeNull();
   });
@@ -241,10 +310,10 @@ describe("DiffTab (Smart Diff)", () => {
     expectExpansion();
   });
 
-  it("has no findings toggle without findings and expands by role only (AC10)", () => {
+  it("has no comments & findings toggle without either and expands by role only (AC10)", () => {
     renderTab(mixed);
 
-    expect(screen.queryByRole("button", { name: /findings/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /comments & findings/i })).not.toBeInTheDocument();
     expect(screen.getByText("billing line 1")).toBeInTheDocument();
     expect(screen.getByText("test line 1")).toBeInTheDocument();
     expect(screen.queryByText("server line 1")).not.toBeInTheDocument();
@@ -263,7 +332,7 @@ describe("DiffTab (Smart Diff)", () => {
     renderTab([deletedOnly]);
 
     expect(screen.getByRole("img", { name: "2 findings, most severe warning" })).toBeInTheDocument();
-    expect(within(section("Core logic")).getByRole("img", { name: "2 findings" })).toBeInTheDocument();
+    expect(within(section("Core logic")).getByRole("img", { name: "1 file with findings" })).toBeInTheDocument();
     expect(document.querySelector("[data-finding]")).toBeNull();
     expect(screen.queryByRole("button", { name: /^warning: / })).not.toBeInTheDocument();
   });
@@ -306,7 +375,7 @@ describe("DiffTab (Smart Diff)", () => {
     expect(screen.getByText("server line 1")).toBeInTheDocument();
   });
 
-  it("shows the section finding count with the most severe colour before the file count (AC14)", () => {
+  it("shows the section's files-with-findings count with the most severe colour before the file count (AC14)", () => {
     reviews = [
       review([
         finding({ file: "src/billing.ts", severity: "CRITICAL" }),
@@ -317,9 +386,11 @@ describe("DiffTab (Smart Diff)", () => {
     ];
     renderTab([file("src/billing.ts", "billing"), file("src/cart.ts", "cart"), file("src/a.test.ts", "test")]);
 
-    const count = within(section("Core logic")).getByRole("img", { name: "3 findings" });
-    expect(count).toHaveTextContent("3");
+    const count = within(section("Core logic")).getByRole("img", { name: "2 files with findings" });
+    expect(count).toHaveTextContent("2 files with findings");
     expect(count).toHaveAttribute("data-severity", "CRITICAL");
+    // the file chip still counts findings
+    expect(screen.getByRole("img", { name: "2 findings, most severe blocker" })).toHaveTextContent("2");
     expectInOrder([count, within(section("Core logic")).getByText("2 files")]);
     expect(within(section("Tests")).queryByRole("img", { name: /finding/ })).not.toBeInTheDocument();
   });
@@ -371,7 +442,7 @@ describe("DiffTab (Smart Diff)", () => {
     expect(card("fa")).toBeNull();
     expect(row("a line 2")).not.toHaveAttribute("data-finding");
     expect(screen.getByRole("img", { name: "1 finding, most severe suggestion" })).toBeInTheDocument();
-    expect(within(section("Core logic")).getByRole("img", { name: "1 finding" })).toBeInTheDocument();
+    expect(within(section("Core logic")).getByRole("img", { name: "1 file with findings" })).toBeInTheDocument();
   });
 
   it("accepts from the inline card and keeps the line's markers (AC17)", () => {
@@ -388,5 +459,96 @@ describe("DiffTab (Smart Diff)", () => {
     expect(row("a line 2")).toHaveAttribute("data-finding", "WARNING");
     expect(screen.getByRole("button", { name: "warning: Null check" })).toBeInTheDocument();
     expect(within(card("fa")!).getByText("accepted")).toBeInTheDocument();
+  });
+  it("ignores file size when expanding (AC18)", () => {
+    renderTab([
+      file("src/billing.ts", "billing", 500),
+      file("src/server.ts", "server", 1),
+      file("README.md", "readme", 1),
+      file("pnpm-lock.yaml", "lock", 1),
+    ]);
+    expect(screen.getByText("billing line 500")).toBeInTheDocument();
+    for (const tag of ["server", "readme", "lock"]) expect(screen.queryByText(`${tag} line 1`)).not.toBeInTheDocument();
+  });
+
+  it("groups by the server's role, and puts a file missing from the response in Core logic (AC19)", () => {
+    const files = [file("src/odd.ts", "odd"), file("src/a.test.ts", "test"), file("src/new.ts", "new")];
+    smart = { data: smartFor(files.slice(0, 2), { "src/odd.ts": "docs" }), isLoading: false, isError: false };
+    renderTab(files);
+
+    expect(groupNames()).toEqual(["Core logic", "Tests", "Docs"]);
+    expect(within(section("Docs").parentElement!).getByText("src/odd.ts")).toBeInTheDocument();
+    expect(screen.queryByText("odd line 1")).not.toBeInTheDocument();
+    expect(within(section("Core logic").parentElement!).getByText("src/new.ts")).toBeInTheDocument();
+    expect(screen.getByText("new line 1")).toBeInTheDocument();
+  });
+
+  it("shows a loading placeholder and no file while the smart diff loads (AC20)", () => {
+    smart = { isLoading: true, isError: false };
+    renderTab(mixed);
+    expect(screen.queryByText("src/billing.ts")).not.toBeInTheDocument();
+    expect(groupNames()).toEqual([]);
+  });
+
+  it("falls back to Original order when the smart diff fails, opening only files with findings (AC21)", () => {
+    smart = { isLoading: false, isError: true };
+    reviews = [review([finding({ file: "src/server.ts", start_line: 1, end_line: 1 })])];
+    renderTab(mixed);
+
+    expect(groupNames()).toEqual([]);
+    expect(screen.getByRole("button", { name: "Smart order" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Original order" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Smart order unavailable — showing original order")).toBeInTheDocument();
+    expectInOrder(mixed.map((f) => screen.getByText(f.path)));
+    expect(screen.getByText("server line 1")).toBeInTheDocument();
+    for (const tag of ["billing", "test", "readme", "lock"]) expect(screen.queryByText(`${tag} line 1`)).not.toBeInTheDocument();
+  });
+
+  it("starts sensitive CI and agent config files expanded in both orders, unlike other wiring (AC26)", () => {
+    renderTab([
+      file(".github/workflows/ci.yml", "ci"),
+      file(".claude/settings.json", "claude"),
+      file("src/server.ts", "server"),
+    ]);
+    const expectExpansion = () => {
+      expect(screen.getByText("ci line 1")).toBeInTheDocument();
+      expect(screen.getByText("claude line 1")).toBeInTheDocument();
+      expect(screen.queryByText("server line 1")).not.toBeInTheDocument();
+    };
+
+    expectExpansion();
+    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expectExpansion();
+  });
+
+  it("shows the toggle and the comment on a PR with comments only (AC22)", () => {
+    comments = [comment({ line: 1, body: "Looks off" })];
+    renderTab([file("src/a.ts", "a")]);
+    expect(screen.getByRole("button", { name: "Hide comments & findings" })).toBeInTheDocument();
+    expect(screen.getByText("Looks off")).toBeInTheDocument();
+  });
+
+  it("reveals comments and markers after posting a comment while hidden, with no card open (AC23)", async () => {
+    const f = finding({ file: "src/a.ts", start_line: 2, end_line: 2, title: "Typo" });
+    reviews = [review([f])];
+    comments = [comment({ line: 3, original_line: 3, body: "Looks off" })];
+    mutateAsync.mockResolvedValue({});
+    renderTab([file("src/a.ts", "a")], { canComment: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide comments & findings" }));
+    expect(screen.queryByText("Looks off")).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(row("a line 1").parentElement!); // the "+" shows on hover
+    fireEvent.click(within(row("a line 1")).getByRole("button", { name: "Add a comment on this line" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "New note" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    });
+
+    expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ path: "src/a.ts", line: 1, body: "New note" }));
+    expect(screen.getByRole("button", { name: "Hide comments & findings" })).toBeInTheDocument();
+    expect(screen.getByText("Looks off")).toBeInTheDocument();
+    expect(row("a line 2")).toHaveAttribute("data-finding", "WARNING");
+    expect(card(f.id)).toBeNull();
   });
 });

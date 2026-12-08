@@ -77,6 +77,13 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
 - **Review diff included already-merged files (245 vs the PR's 70)** — `loadDiff` ran `git diff <base>...<head>` in the clone (`server/clones/<owner>/<name>`, `DEVDIGEST_CLONE_DIR`), whose `main`/`origin/main` were never refreshed (stuck at the starter commit), so findings cited files the PR page never lists → `loadDiff` now uses the local diff only when `localDiffMatchesPr` (same file set as `pr_files`), else the stored GitHub patches (`diff-loader.ts`) [2026-12-06]
   Verified: `git diff --name-only main...702f5d7` → 245 vs 70 `pr_files` rows; `test/diff-loader-pure.test.ts` passes
   Confidence: high
+- **Correction: `column "head_sha" of relation "pr_intent" does not exist` in every `.it` suite** — migration `0013_tiresome_nocturne.sql` now creates the column; seeding succeeds and the `.it` suites run [2026-12-07]
+  Verified: `pnpm exec vitest run .it.test` → 9 files, 41/42 passed (the one failure is listed under Open questions)
+  Confidence: high
+- **Correction: `reviews.it.test.ts` "finding actions" failed once in the full `.it` run** (Open questions, 2026-12-07) — cause found: `appWith` mocked only `openai`/`anthropic`, so every run's intent detection called the real OpenRouter model (`review_intent` default) with the local key, and the "Closes #471" fixture called real GitHub; the test sat at ~9.9 s against `waitForPrRuns`'s 10 s timeout, which returns silently, so under full-suite load the reviews came back empty → `appWith` now injects `github: new MockGitHubClient()` and `openrouter: new MockLLMProvider(...)`; any `.it` app that triggers a run must mock **all** providers plus GitHub [2026-12-07]
+  Why: a missing provider mock is not an error; it falls through to the real adapter and spends real tokens.
+  Verified: `pnpm exec vitest run .it.test` twice, 43/43; `reviews.it` 22 s → 2.6 s
+  Confidence: high
 
 ## Session notes
 
@@ -89,6 +96,10 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
 - - **Skills migration not generated** — `pnpm db:generate` was blocked by an auto-mode permission check, so the unique index and `note` column have no migration yet → settled by the user running `pnpm db:generate`, reviewing the SQL, then `pnpm db:migrate` and the `.it` tests [2026-11-25]
   Confidence: medium
 - **Agent link guard and skill lifecycle unverified against Postgres** — the `.it` tests are unrun → settled by running `pnpm exec vitest run .it.test` with Docker [2026-11-25]
+  Confidence: medium
+- **`reviews.it.test.ts` "finding actions" failed once in the full `.it` run** — `reviews[0].findings[0].id` was undefined (`reviews.it.test.ts:250`) when all 9 `.it` files ran together, but `pnpm exec vitest run reviews.it` passed 6/6 alone; cause not identified (parallel testcontainers load or a review not yet persisted) → settled by rerunning the full `.it` suite a few times and checking whether the failure repeats [2026-12-07]
+  Confidence: low
+- **`waitForPrRuns` times out silently** (`server/test/reviews.it.test.ts`) — other `.it` suites that trigger a review may also reach real OpenRouter/GitHub through intent detection; only `reviews.it` mocks them → settled by making the helper throw on timeout and running the full `.it` suite [2026-12-07]
   Confidence: medium
 
 ## Decisions
@@ -105,6 +116,9 @@ Read via the `engineering-insights` skill. Rules live in `server/CLAUDE.md`; set
   Why: no join table links runs to skills; the trace is the only record of which skill text a run used
   Verified: code review only; `skills-lifecycle.it.test.ts` stats case not run (no Docker)
   Confidence: medium
+- **Smart-diff reads files through `getPrFileStats(workspaceId, prId)`, not `getPrFiles`** — the `SmartDiffRepository` port (`modules/reviews/smart-diff-service.ts`) returns domain `SmartDiffFileInput[]` and is workspace-scoped (`repository/pull.repo.ts` checks `getPull` first; two queries instead of a join keep the stored file order). `getPrFiles(prId)` stays unscoped for `diff-loader.ts`, whose callers already scoped the PR. The reviews repository now lives only in `modules/reviews/repository/index.ts` [2026-12-07]
+  Verified: `smart-diff.it.test.ts` (404 across workspaces, AC27)
+  Confidence: high
 
 ## Legacy entries
 

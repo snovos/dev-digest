@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
 import type { IntentSource, PrMeta } from '@devdigest/shared';
+import type { SmartDiffFileInput } from '@devdigest/reviewer-core';
 import { IntentSource as IntentSourceSchema } from '@devdigest/shared';
 import type { PullRow } from '../../../db/rows.js';
 import type { StoredIntent, StoredIntentInput } from '../intent-service.js';
@@ -33,6 +34,23 @@ export async function getPrFiles(
   prId: string,
 ): Promise<(typeof t.prFiles.$inferSelect)[]> {
   return db.select().from(t.prFiles).where(eq(t.prFiles.prId, prId));
+}
+
+/**
+ * Path + line counts of a PR's stored files, for the smart diff. Scoped to the
+ * workspace through the PR row, so a PR id from another workspace returns `[]`.
+ */
+export async function getPrFileStats(
+  db: Db,
+  workspaceId: string,
+  prId: string,
+): Promise<SmartDiffFileInput[]> {
+  // Two queries, not a join: the files keep the same (stored) order as `getPrFiles`.
+  if (!(await getPull(db, workspaceId, prId))) return [];
+  return db
+    .select({ path: t.prFiles.path, additions: t.prFiles.additions, deletions: t.prFiles.deletions })
+    .from(t.prFiles)
+    .where(eq(t.prFiles.prId, prId));
 }
 
 /**

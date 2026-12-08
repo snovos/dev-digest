@@ -24,8 +24,9 @@ import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
 import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
-import { ReviewRepository } from '../modules/reviews/repository.js';
+import { ReviewRepository } from '../modules/reviews/repository/index.js';
 import { IntentService } from '../modules/reviews/intent-service.js';
+import { SmartDiffService } from '../modules/reviews/smart-diff-service.js';
 import { loadDiff } from '../modules/reviews/diff-loader.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
@@ -76,6 +77,7 @@ export class Container {
   private _agentsRepo?: AgentsRepository;
   private _reviewRepo?: ReviewRepository;
   private _intentService?: IntentService;
+  private _smartDiffService?: SmartDiffService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -124,6 +126,11 @@ export class Container {
       resolveModel: (workspaceId, feature) => resolveFeatureModel(this, workspaceId, feature),
       loadDiff: (workspaceId, pull, repo) => loadDiff(this, this.reviewRepo, workspaceId, pull, repo),
     }));
+  }
+
+  /** Smart Diff (file roles for the Files changed tab); pure over stored `pr_files`. */
+  get smartDiffService(): SmartDiffService {
+    return (this._smartDiffService ??= new SmartDiffService({ repo: this.reviewRepo }));
   }
 
   get codeIndex(): CodeIndex {

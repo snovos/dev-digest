@@ -57,7 +57,7 @@ These are findings from reading the code on 2026-11-24, not changes made in this
 1. `src/modules/reviews/service.ts` imports `AgentRow` from `db/rows.js`.
 2. `src/modules/repo-intel/service.ts` imports `extractEndpoints` from an adapter file.
 3. `AppError` in `src/platform/errors.ts` carries HTTP status codes.
-4. `src/modules/reviews/` has both `repository.ts` and a `repository/` folder.
+4. ~~`src/modules/reviews/` has both `repository.ts` and a `repository/` folder.~~ Fixed 2026-12-07: the repository is now `repository/index.ts`.
 
 Fixing these is optional and should happen when the file is next changed. This skill does not
 require a separate refactor.

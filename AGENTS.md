@@ -13,7 +13,7 @@ documentation; read the package's `AGENTS.md` before editing there):
 - `e2e/` — deterministic browser suite (agent-browser, no LLM)
 - `server/src/vendor/shared` — Zod contracts shared by every package
 
-Project subagents (planner, implementer, test-writer, plan-verifier, architecture-review, doc-writer, researcher) and the order to use them: `.claude/agents/README.md`.
+Project subagents (brainstorm, planner, implementer, test-writer, plan-verifier, architecture-review, security-reviewer, doc-writer, researcher) and the order to use them: `.claude/agents/README.md`.
 
 **Feature specs** (requirements and acceptance criteria): one spec per feature, covering
 client and server together, kept where the behaviour is experienced, so UI features go in

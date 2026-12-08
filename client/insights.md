@@ -31,6 +31,9 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 - **Severity rank is route-local, not in `severity-tally`** — `src/lib/severity-tally.ts` has no rank; the only one is `SEVERITY_ORDER` in `app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/constants.ts`, which `src/lib` may not import → `src/lib/diff-findings.ts` keeps its own `SEVERITY_RANK` (same order); promote both to one lib module if a third consumer appears [2026-12-06]
   Verified: read both files this session
   Confidence: high
+- **Diff-viewer "Add a comment" button renders only on hover** — `CodeLine` shows the `+` (`aria-label="Add a comment on this line"`) only after `onMouseEnter` on the row wrapper, and the composer's submit is labelled "Comment" (`shell.diffViewer.post`), not "Post" → in tests `fireEvent.mouseEnter(row.parentElement)` first, then click `{ name: "Comment" }` inside `act(async …)` (`DiffTab.test.tsx` AC23) [2026-12-07]
+  Verified: `pnpm exec vitest run DiffTab` failed on both queries, passed after
+  Confidence: high
 
 
 ## Tool and library notes
@@ -95,6 +98,9 @@ Read via the `engineering-insights` skill. Rules live in `client/CLAUDE.md`; set
 - **`messages/en/skills.json` rewritten to agreed scope** — the old copy described URL import and "untrusted" skills, which the agreed scope dropped → keys now match the components; audit with the key-check script before adding copy [2026-11-25]
   Confidence: high
 - **Inline finding cards reach the shared diff viewer only through a render slot** — `FindingCardSlot` (`openIds`, `onToggle`, `render`) in `src/components/diff-viewer/FileCard/FileCard.tsx`; `DiffTab` passes `render = (f) => <FindingCard … />`, so `src/components/diff-viewer/**` never imports `src/app/**`. Expand/collapse-all remounts a section's cards via the `DiffViewer` `resetKey` prop (losing per-file open state there is accepted) [2026-12-06]
+  Confidence: high
+- **File roles come from the server; `file-role.ts` only groups** — `DiffTab` builds `roleMap` and `sensitivePaths` from `useSmartDiff` and calls `startsExpanded(role, findingCount, sensitive)`; when the request fails, `role` is null and only files with findings start open (AC21). One `showAnnotations` toggle drives comments and findings (default shown). `ROLE_ORDER` stays a hand copy of `SmartDiffRole.options` with a drift test, because a runtime `@devdigest/shared` import breaks `next build` (see "Module not found" entry) [2026-12-07]
+  Verified: `pnpm test` 186/186, `pnpm build`
   Confidence: high
 
 ## Legacy entries

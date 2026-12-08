@@ -1,5 +1,5 @@
-import type { Db } from '../../db/client.js';
-import * as t from '../../db/schema.js';
+import type { Db } from '../../../db/client.js';
+import * as t from '../../../db/schema.js';
 import type { Finding, PrMeta, RunSummary, RunTrace } from '@devdigest/shared';
 
 /**
@@ -9,22 +9,24 @@ import type { Finding, PrMeta, RunSummary, RunTrace } from '@devdigest/shared';
  * Workspace scoping is enforced via the PR (which carries workspace_id).
  *
  * The query implementations are colocated, split by aggregate, under
- * `./repository/` (review+findings, agent runs, pull/intent). This class
+ * this folder (review+findings, agent runs, pull/intent). This class
  * composes them so its public API stays identical.
  */
 
-import type { FindingRow, PullRow } from '../../db/rows.js';
+import type { FindingRow, PullRow } from '../../../db/rows.js';
 export type { FindingRow, PullRow };
 
 export type ReviewRow = typeof t.reviews.$inferSelect;
 
-import * as reviewRepo from './repository/review.repo.js';
-import * as runRepo from './repository/run.repo.js';
-import * as pullRepo from './repository/pull.repo.js';
-import type { IntentRepository, StoredIntent, StoredIntentInput } from './intent-service.js';
+import * as reviewRepo from './review.repo.js';
+import * as runRepo from './run.repo.js';
+import * as pullRepo from './pull.repo.js';
+import type { IntentRepository, StoredIntent, StoredIntentInput } from '../intent-service.js';
+import type { SmartDiffRepository } from '../smart-diff-service.js';
+import type { SmartDiffFileInput } from '@devdigest/reviewer-core';
 export type { StoredIntent, StoredIntentInput };
 
-export class ReviewRepository implements IntentRepository {
+export class ReviewRepository implements IntentRepository, SmartDiffRepository {
   constructor(private db: Db) {}
 
   // ---- PR lookup (workspace-scoped) --------------------------------------
@@ -44,6 +46,11 @@ export class ReviewRepository implements IntentRepository {
 
   getPrFiles(prId: string): Promise<(typeof t.prFiles.$inferSelect)[]> {
     return pullRepo.getPrFiles(this.db, prId);
+  }
+
+  /** Path + line counts of a PR's files (smart diff port); `[]` for a PR outside the workspace. */
+  getPrFileStats(workspaceId: string, prId: string): Promise<SmartDiffFileInput[]> {
+    return pullRepo.getPrFileStats(this.db, workspaceId, prId);
   }
 
   // ---- reviews + findings -------------------------------------------------

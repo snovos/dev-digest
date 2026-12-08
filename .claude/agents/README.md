@@ -20,6 +20,8 @@ and the project rules every agent inherits are in the root [`AGENTS.md`](../../A
 | [plan-verifier](plan-verifier.md) | Checks a plan against the working tree, runs the gates, reports per-item status with evidence | Nothing | sonnet | None | [`readonly-bash-guard.sh --gates`](../hooks/readonly-bash-guard.sh) |
 | [architecture-review](architecture-review.md) | Read-only review of a diff against the architecture and contract skills and the invariants | Nothing | opus | `frontend-architecture`, `onion-architecture-backend` | [`readonly-bash-guard.sh`](../hooks/readonly-bash-guard.sh) |
 | [doc-writer](doc-writer.md) | Turns an implemented plan and its code into module docs, keeps READMEs accurate | `<pkg>/docs/**/*.md`, package `README.md`, root `README.md` | sonnet | None | [`scoped-write-guard.sh docs`](../hooks/scoped-write-guard.sh), [`readonly-bash-guard.sh`](../hooks/readonly-bash-guard.sh) |
+| [brainstorm](brainstorm.md) | Explores a problem before planning and returns 2–4 approaches with trade-offs and a recommendation | Nothing | opus | `frontend-architecture`, `onion-architecture-backend` | [`readonly-bash-guard.sh`](../hooks/readonly-bash-guard.sh) |
+| [security-reviewer](security-reviewer.md) | Read-only security review of a diff against the `security` skill and the security invariants | Nothing | opus | `security` | [`readonly-bash-guard.sh`](../hooks/readonly-bash-guard.sh) |
 
 None of the agents can start other agents: `Agent` is left out of `tools` on purpose. When
 test-writer or architecture-review need outside research, they return a `## Research needed`
@@ -134,11 +136,40 @@ business rules, flows, decisions and why.
 - **Hooks:** may write only `<pkg>/docs/**/*.md`, package `README.md` and root `README.md`.
   Bash is limited to read-only git commands.
 
+### brainstorm
+
+Read-only ideation before planning, when the approach is not decided yet.
+
+- **Grounded options:** finds what already exists (specs, contracts, modules, hooks) and cites
+  `path:line`; options that break an `AGENTS.md` invariant are listed as rejected.
+- **Output:** 2–4 distinct approaches with packages touched, contract impact, effort and risk,
+  a recommendation, questions for the user, and a handoff paragraph for the planner.
+- **Hook:** no `Write` or `Edit` tools; Bash is limited to read-only git commands. Web
+  research is allowed, without sending private details.
+
+### security-reviewer
+
+Read-only security review of a diff. `/pr-self-review` does not cover security, so this runs
+alongside `architecture-review`.
+
+- **Checks:** the `security` skill (OWASP Top 10:2025) plus DevDigest invariants: secrets only
+  via `SecretsProvider`, untrusted PR content wrapped (`wrapUntrusted`, `INJECTION_GUARD`),
+  grounding and score recomputation, no SSRF from PR content, path and argv safety in git
+  adapters, Zod validation and tenant scoping, rate limits on LLM routes, and no PR text or
+  raw provider errors in logs.
+- **Evidence only:** every finding has `path:line`, the rule, an exploit scenario and a fix
+  direction; credentials are located, never repeated.
+- **Output:** severity-ranked findings and a verdict (`PASS`, `PASS WITH NOTES`,
+  `CHANGES REQUIRED`).
+- **Hook:** no `Write` or `Edit` tools; Bash is limited to read-only git commands.
+
 ## Workflow
 
 ```mermaid
 flowchart LR
-  T[Task] --> P[planner]
+  T[Task] -.->|approach unclear| B[brainstorm]
+  B -.->|recommended option| P
+  T --> P[planner]
   P -->|plan in reply| U{You review}
   P -->|spec: draft| S[(specs/*.md)]
   U -->|set spec: accepted| S
@@ -152,19 +183,24 @@ flowchart LR
   V -->|VERIFIED| A[architecture-review]
   V -->|GAPS FOUND| I
   A -->|CHANGES REQUIRED| I
+  V -->|VERIFIED| SR[security-reviewer]
+  SR -->|CHANGES REQUIRED| I
   A -->|PASS| D[doc-writer]
+  SR -->|PASS| D
   D -->|docs + READMEs| PR["/pr-self-review, then push"]
 ```
 
 Plans aren't saved: the main session passes the plan text to every agent.
 
+0. Optional: "Use brainstorm on X" when the approach is not decided; pass its handoff
+   paragraph to the planner.
 1. "Use the planner to plan X." Review the plan in the chat and the spec diff, then set the
    spec to `Status: accepted`.
 2. "Run the implementer with this plan."
 3. "Run the test-writer with this plan and the implementer report" to cover acceptance
    criteria that have no test yet.
 4. "Run the plan-verifier with this plan" (and the implementer and test-writer reports).
-5. "Run architecture-review on this branch."
+5. "Run architecture-review and security-reviewer on this branch" (they can run in parallel).
 6. If the verifier reports `GAPS FOUND` or the review reports `CHANGES REQUIRED`, pass the
    findings back to the implementer, then repeat from step 3.
 7. "Run the doc-writer with this plan."

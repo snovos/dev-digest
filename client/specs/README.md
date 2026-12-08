@@ -50,4 +50,4 @@ _Empty for now. Add a line per spec as it is written, for example:_
 - `findings-counters.md` — per-severity findings counters on the PR list and Agent runs card, and the findings modal
 - `review-run-severity-filter.md` — single-select severity pills that filter one review run's findings
 - `pr-intent.md` — PR intent card (summary, in/out of scope, sources, stale, re-detect), detection on PR import from title/description/commits/issue/linked docs, intent-aware review scope filter, intent model setting
-- `smart-diff.md` — Files changed tab: smart (role-grouped, collapsible sections) vs original file order, section/file finding counts, line bars, tints and finding icons, inline finding cards with Accept/Dismiss, show/hide findings
+- `smart-diff.md` — Files changed tab: smart (server-classified roles via `GET /pulls/:id/smart-diff`, collapsible sections) vs original file order, files-with-findings section counts, file chips, line bars, tints and finding icons, inline finding cards with Accept/Dismiss, one show/hide comments & findings toggle, `.github/` and `.claude/` files always start expanded

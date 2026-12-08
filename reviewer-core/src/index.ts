@@ -50,6 +50,11 @@ export {
   type IntentClassificationResult,
 } from './intent.js';
 
+// Smart Diff file classifier (path-only roles + grouping; pure, no LLM).
+export { classifyFileRole, isSensitivePath } from './smart-diff/roles.js';
+export { buildSmartDiff, type SmartDiffFileInput } from './smart-diff/build.js';
+export { ROLE_ORDER, SENSITIVE_DIRS, SPLIT_TOO_BIG_LINES } from './smart-diff/constants.js';
+
 // Structured-output helpers (Zod → JSON Schema + parse-with-repair).
 export {
   toJsonSchema,

@@ -86,6 +86,18 @@ export function summarizeFindings<T extends FindingInput>(
   return count > 0 && severity ? { count, severity } : null;
 }
 
+/**
+ * Section count: the number of files with at least one non-dismissed finding,
+ * and the most severe severity among them. Null when no file has a finding.
+ */
+export function summarizeFindingFiles<T extends FindingInput>(
+  entries: (FileFindingMarkers<T> | undefined)[],
+): FindingSummary | null {
+  const withFindings = entries.filter((e): e is FileFindingMarkers<T> => !!e && e.count > 0);
+  const summary = summarizeFindings(withFindings);
+  return summary ? { count: withFindings.length, severity: summary.severity } : null;
+}
+
 /** Index of the first rendered line inside the range, or -1. */
 function firstLineOf(r: { start: number; end: number }, newLineNos: (number | undefined)[]): number {
   return newLineNos.findIndex((n) => n != null && n >= r.start && n <= r.end);
